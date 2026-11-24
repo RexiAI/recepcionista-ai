@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.domain.caller import CallerDetails
 from app.domain.enums import CallOutcome, Language, Urgency
+from app.domain.errors import error_code
 from app.domain.outcomes import CallResult
 
 
@@ -57,10 +58,8 @@ class CallResultOut(BaseModel):
             slot_start=result.slot.start if result.slot is not None else None,
             is_emergency=result.is_emergency,
             safety_instruction=result.safety_instruction,
-            booking_error=result.booking_error.kind.value if result.booking_error else None,
-            notification_error=(
-                result.notification_error.kind.value if result.notification_error else None
-            ),
+            booking_error=error_code(result.booking_error),
+            notification_error=error_code(result.notification_error),
         )
 
 

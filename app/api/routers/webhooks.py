@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, Request
 from app.api.deps import ContainerDep, EndOfCallHandlerDep
 from app.api.errors import ApiError
 from app.api.security import require_webhook_signature
+from app.domain.errors import error_code
 from app.domain.result import Err
 from app.schemas.calls import EndOfCallOut
 
@@ -53,5 +54,5 @@ async def end_of_call(
     return EndOfCallOut(
         call_id=normalized.value.call_id,
         sms_sent=outcome.sms_error is None,
-        sms_error=outcome.sms_error.kind.value if outcome.sms_error else None,
+        sms_error=error_code(outcome.sms_error),
     )

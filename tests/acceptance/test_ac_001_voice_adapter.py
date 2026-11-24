@@ -50,7 +50,6 @@ def test_ac_001_10_malformed_payload_yields_a_typed_parse_error(
     adapter: VoicePlatform, payload: Mapping[str, Any]
 ) -> None:
     """AC-001-10: malformed payload yields a typed parse error."""
-    """AC-001-10: malformed payload yields a typed parse error."""
     result = adapter.normalize_end_of_call(payload)
 
     assert isinstance(result, Err), (

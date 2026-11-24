@@ -24,7 +24,6 @@ def test_ac_001_31_end_of_call_persists_the_log_and_sends_one_sms(
     log_store: SqliteCallLogStore,
 ) -> None:
     """AC-001-31: end of call persists the log and sends one sms."""
-    """AC-001-31: end of call persists the log and sends one sms."""
     handler, sms = make_handler(log_store)
 
     handler.handle(make_event(), make_result())
