@@ -1,0 +1,22 @@
+# Per-machine direnv file (spec 025): never committed.
+.envrc
+
+# Local secrets (docs/SECURITY.md §Secrets Management).
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# SQLite databases created by the demo
+*.db

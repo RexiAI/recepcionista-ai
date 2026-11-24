@@ -1,0 +1,62 @@
+"""The ports: every vendor boundary the business logic is allowed to see.
+
+Services and domain code depend on these protocols only. Adapters (Retell, Vapi,
+the in-memory calendar and SMS fakes, a future Twilio or Google Calendar client)
+implement them; no vendor SDK type crosses a port.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from datetime import datetime
+from typing import Any, Protocol
+
+from app.domain.call_log import CallLogEntry
+from app.domain.caller import CallerDetails
+from app.domain.errors import CalendarError, SmsError, VoiceParseError
+from app.domain.events import EndOfCallEvent, Slot
+from app.domain.outcomes import CallResult
+from app.domain.result import Err, Ok
+
+CalendarSlotsResult = Ok[list[Slot]] | Err[CalendarError]
+CalendarBookResult = Ok[str] | Err[CalendarError]
+SmsResult = Ok[None] | Err[SmsError]
+EndOfCallResult = Ok[EndOfCallEvent] | Err[VoiceParseError]
+
+
+class VoicePlatform(Protocol):
+    """A voice vendor's end-of-call payload, normalized into our own event."""
+
+    vendor: str
+
+    def normalize_end_of_call(self, payload: Mapping[str, Any]) -> EndOfCallResult: ...
+
+
+class CalendarGateway(Protocol):
+    """The calendar the booking service books into."""
+
+    def list_free_slots(self, start: datetime, end: datetime) -> CalendarSlotsResult: ...
+
+    def book(self, slot: Slot, details: CallerDetails) -> CalendarBookResult: ...
+
+
+class SmsGateway(Protocol):
+    """The SMS channel the owner is notified on."""
+
+    def send(self, to: str, body: str) -> SmsResult: ...
+
+
+class CallLogStore(Protocol):
+    """Persistence for one row per finished call."""
+
+    def add(self, entry: CallLogEntry) -> None: ...
+
+    def list_all(self) -> list[CallLogEntry]: ...
+
+
+class CallSessionStore(Protocol):
+    """In-flight call state, joined with the vendor report at end of call."""
+
+    def save(self, call_id: str, result: CallResult) -> None: ...
+
+    def get(self, call_id: str) -> CallResult | None: ...
