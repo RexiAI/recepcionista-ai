@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   security:
-    uses: RexiAI/my-engineering-standards/.github/workflows/ci-security.yml@dbbeb4672c5a2e33b06f04398aa45d88941b6aa2 # pinned; bump deliberately, never track a branch
+    uses: RexiAI/my-engineering-standards/.github/workflows/ci-security.yml@6eb22879b941ffa1d218e9f942eaf85234c71e84 # pinned; bump deliberately, never track a branch
     with:
       codeql-enabled: true
       codeql-languages: python

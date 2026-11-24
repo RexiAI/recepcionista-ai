@@ -58,6 +58,23 @@ def test_unknown_outcome_is_a_parse_error(
     assert result.error.field == "outcome"
 
 
+@pytest.mark.parametrize(
+    ("adapter", "payload"),
+    [
+        (RetellVoicePlatform(), retell_end_of_call(languages=[])),
+        (VapiVoicePlatform(), vapi_end_of_call(languages=[])),
+    ],
+    ids=["retell", "vapi"],
+)
+def test_missing_language_list_is_a_parse_error(
+    adapter: VoicePlatform, payload: Mapping[str, Any]
+) -> None:
+    result = adapter.normalize_end_of_call(payload)
+
+    assert isinstance(result, Err)
+    assert result.error.field == "languages"
+
+
 def test_retell_missing_cost_yields_a_null_cost() -> None:
     payload = retell_end_of_call()
     payload["call"].pop("call_cost")

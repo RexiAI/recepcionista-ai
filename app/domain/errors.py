@@ -43,6 +43,13 @@ class SmsError:
     detail: str = ""
 
 
+# Every expected failure at a port boundary carries a kind; mapping that kind to
+# the code the wire shows has one home instead of one copy per caller.
+def error_code(error: CalendarError | SmsError | None) -> str | None:
+    """The stable code of an expected failure (``None`` when there was none)."""
+    return error.kind.value if error is not None else None
+
+
 @dataclass(frozen=True)
 class VoiceParseError:
     """A vendor payload that could not be normalized, naming the offending field."""

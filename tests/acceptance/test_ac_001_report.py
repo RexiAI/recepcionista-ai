@@ -66,7 +66,6 @@ def test_ac_001_36_report_is_exposed_over_http_and_cli(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """AC-001-36: report is exposed over http and cli."""
-    """AC-001-36: report is exposed over http and cli."""
     db_url = f"sqlite:///{tmp_path / 'report.db'}"
     monkeypatch.setenv("RECEPTIONIST_DATABASE_URL", db_url)
     monkeypatch.setenv("RECEPTIONIST_OWNER_PHONE", "+13055550199")

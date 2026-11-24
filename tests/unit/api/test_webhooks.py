@@ -9,7 +9,7 @@ import pytest
 
 from tests.support.builders import make_details, make_result
 from tests.support.payloads import VENDOR_CALL_ID, retell_end_of_call, vapi_end_of_call
-from tests.support.rig import TEST_SECRET, post_signed, running_app
+from tests.support.rig import TEST_SECRET, post_signed, running_app, sign
 
 NOW = datetime(2026, 11, 24, 13, 0, tzinfo=timezone.utc)
 RETELL_PATH = "/v1/webhooks/voice/retell/end-of-call"
@@ -43,6 +43,26 @@ def test_malformed_payload_is_a_400(tmp_path: Path) -> None:
         payload = retell_end_of_call(call_id=None)
 
         response = post_signed(rig.client, RETELL_PATH, payload, TEST_SECRET)
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "INVALID_PAYLOAD"
+    assert rig.sms.messages == []
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("body", [b"not json", b"[]"], ids=["invalid-json", "not-an-object"])
+def test_body_that_is_not_a_json_object_is_a_400(tmp_path: Path, body: bytes) -> None:
+    with running_app(tmp_path) as rig:
+        rig.sessions.save(VENDOR_CALL_ID, make_result())
+
+        response = rig.client.post(
+            RETELL_PATH,
+            content=body,
+            headers={
+                "content-type": "application/json",
+                "x-webhook-signature": sign(body, TEST_SECRET),
+            },
+        )
 
     assert response.status_code == 400
     assert response.json()["code"] == "INVALID_PAYLOAD"
