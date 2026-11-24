@@ -18,12 +18,14 @@ on:
 permissions:
   contents: read
   security-events: write
+  actions: read
 
 jobs:
   security:
-    uses: RexiAI/my-engineering-standards/.github/workflows/ci-security.yml@21046d96796467f8238d6d613ce3a552bf3fced0 # pinned; bump deliberately, never track a branch
+    uses: RexiAI/my-engineering-standards/.github/workflows/ci-security.yml@1a3ae8f37071ecb3ac93725ebd9e64a3a88dba5b # pinned; bump deliberately, never track a branch
     with:
       codeql-enabled: true
+      codeql-languages: python
       trivy-enabled: true
     secrets:
       GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
