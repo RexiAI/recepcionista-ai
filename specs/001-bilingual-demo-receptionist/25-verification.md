@@ -274,3 +274,31 @@ Previously green (confirmation), run 45413667343:
 Failing check IDs: none. Last log excerpt: n/a (no failures).
 
 Round 2 verdict: **PASS** — phase-2 post-PR CI loop green at attempt 2 of max 3.
+
+### Evidence refresh after dependency-refresh push (not a fix round; counters unchanged — phase 2 attempt stays 2 of max 3)
+
+PR: https://github.com/RexiAI/recepcionista-ai/pull/6 — head 0736f467b07a6a6355bf36dcc1af19903654b4a6 (.standards bumped to merged 898a711). Supersedes round 2 evidence for the current head.
+
+## Evidence: post-PR CI check (evidence refresh, head 0736f46)
+
+command: gh pr checks 6 --watch --interval 30; gh pr checks 6 --json name,bucket,link; gh api repos/RexiAI/recepcionista-ai/commits/0736f467b07a6a6355bf36dcc1af19903654b4a6/check-runs
+exit: 0
+at: 2026-11-24T14:30:31Z
+
+Runs: CI 45414539612; Security scans 45414539998.
+| Check ID | Check | bucket | Result |
+|---|---|---|---|
+| 138517070418 | security / CodeQL SAST | pass | PASS |
+| 138517071110 | security / Trivy Filesystem Scan | pass | PASS |
+| 138517069911 | Unit Tests | pass | PASS |
+| 138517069826 | Lint & Format | pass | PASS |
+| 138517069506 | Typecheck | pass | PASS |
+| 138517069872 | Security Scan | pass | PASS |
+| 138517284805 | Contract Tests | pass | PASS |
+| 138517455320 | Integration Tests | pass | PASS |
+| 138517622116 | Build & Release | skipping | SKIPPED (main-push only) |
+| 138517621562 | Docker Build & Push | skipping | SKIPPED (main-push only) |
+
+Failing check IDs: none. Last log excerpt: n/a (no failures).
+
+Refresh verdict: **PASS** — phase-2 remains green on head 0736f46.
