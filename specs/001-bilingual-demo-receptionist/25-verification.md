@@ -192,3 +192,53 @@ at: 2026-11-24T09:14:27Z
 stderr: 
 
 Refresh result: traceability PASS. Verdict unchanged: PASS. Submodule pointer bump required to ce86d78 (or merged successor).
+
+## Post-PR CI check
+
+### Round 1 (phase 2, round index 1; SPEC_PHASE2_RETRIES=0 → this is attempt 1 of max 3)
+
+PR: https://github.com/RexiAI/recepcionista-ai/pull/6 — head 8fb3a99be66d357704403a6c9a03957bb29e2954 (spec/001-bilingual-demo-receptionist)
+
+## Evidence: post-PR CI check round 1
+
+command: gh pr checks 6 --watch --interval 30; gh pr checks 6 --json name,state,bucket,workflow,link
+exit: 1
+at: 2026-11-24T09:18:46Z
+
+| Check | Workflow | bucket | Result |
+|---|---|---|---|
+| Unit Tests | CI | pass | PASS |
+| Lint & Format | CI | pass | PASS |
+| Typecheck | CI | pass | PASS |
+| Security Scan (bandit) | CI | pass | PASS |
+| Contract Tests | CI | pass | PASS |
+| Integration Tests | CI | pass | PASS |
+| Build & Release | CI | skipping | SKIPPED (main-push only) |
+| Docker Build & Push | CI | skipping | SKIPPED (main-push only) |
+| security / CodeQL SAST | Security scans | fail | FAIL |
+| security / Trivy Filesystem Scan | Security scans | fail | FAIL |
+
+Failing check IDs (gh api repos/RexiAI/recepcionista-ai/commits/8fb3a99…/check-runs, conclusion == "failure"):
+- 138339003834 security / CodeQL SAST
+- 138339003260 security / Trivy Filesystem Scan
+
+Run: 45363445611 (`gh run view 45363445611 --log-failed`)
+
+Last log excerpt — CodeQL SAST (failed step: github/codeql-action/analyze@v3):
+```
+languages: javascript-typescript
+ERROR: CodeQL could not process any code written in JavaScript/TypeScript. ... no-source-code-seen-during-build
+##[error]Encountered a fatal error while running "codeql database finalize ..." Exit code was 32
+CodeQL job status was configuration error.
+```
+Last log excerpt — Trivy (failed step: github/codeql-action/upload-sarif@v3):
+```
+##[error]Resource not accessible by integration - https://docs.github.com/rest/actions/workflow-runs#get-a-workflow-run
+```
+
+Diagnosis / classification:
+- CodeQL SAST — **tooling/infra (not code-fixable)**. Workflow configured for `javascript-typescript`; repo tracked sources are 101 `.py`, 0 `.js/.ts`. Language config mismatch in the security-scans caller/bootstrap (`--with-security`), not application behavior or structure. Fix target: CodeQL language input → `python`.
+- Trivy Filesystem Scan — **tooling/infra (not code-fixable)**. Scan ran; SARIF upload refused with "Resource not accessible by integration": token lacks required permission (`security-events: write` / `actions: read`) or code scanning unavailable for this repo. Fix target: caller workflow `permissions:` / repo code-scanning settings.
+- No behavior (Coder) or structure (Refactorer) failures: all test, lint, typecheck, bandit, contract, integration checks PASS.
+
+Round 1 verdict: **FAIL** (2 checks, both tooling/infra). Route to tooling/workflow config, not Coder/Refactorer.
