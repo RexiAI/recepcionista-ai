@@ -38,3 +38,5 @@ Note: the hash tool printed `fatal: Unable to hash .standards` on stderr (submod
 
 PR: https://github.com/RexiAI/recepcionista-ai/pull/6
 Commits: 3 (fix remediation, standards bump, spec docs) + this record commit
+
+Round 2 (phase 2): rebased onto origin/main 493b3c8, re-pinned ci-security to 6eb2287; standards pointer kept at ce86d78.
