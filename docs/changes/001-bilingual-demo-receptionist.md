@@ -1,3 +1,311 @@
+# 001-bilingual-demo-receptionist
+
+> Spec pipeline archive. Original source: `specs/001-bilingual-demo-receptionist/` (deleted by this script).
+> Archived: 2026-11-24
+
+## Original ask
+
+# 001 — Bilingual demo receptionist (Miami home services)
+
+## Why
+
+We sell a done-for-you English/Spanish AI receptionist to Miami home-service
+businesses (plumbing, HVAC, roofing, pest control) at $1,200 setup + $600/month.
+Before building a product we need ONE working demo phone number our sales
+partner can hand to prospects: "call this number, in English or Spanish, and
+watch the booking land." We also need the real cost per minute, because the
+monthly minute allowance is priced from it.
+
+This is a demo, not the product. No multi-tenant, no dashboards, no billing,
+no Housecall Pro / ServiceTitan integration yet.
+
+## Stack (mirrors how competitors' category is built)
+
+Competitors (Rosie, Dialzara, Goodcall, Frontdesk) don't publish their
+internals. The common build pattern in this category is: a phone number from a
+telephony provider -> a managed voice-agent platform (speech-to-text, LLM,
+text-to-speech, barge-in, language detection) -> tool-call webhooks into a
+small backend that does the business actions.
+
+- Telephony: Twilio phone number (Miami area code, 305 or 786).
+- Voice agent: a managed voice platform (Retell AI or Vapi) configured with
+  one bilingual agent that auto-detects English vs Spanish and replies in the
+  caller's language. The voice platform is a vendor; we do not build speech.
+- Backend: Python + FastAPI (this repo), receiving the voice platform's
+  tool-call and end-of-call webhooks.
+- Calendar: Google Calendar (one demo calendar).
+- Owner notification: SMS via Twilio to one configured owner number.
+- Storage: SQLite for call logs (demo scale).
+
+Keep the voice platform behind a small adapter so we can switch Retell <-> Vapi
+without touching business logic.
+
+## What the demo must do
+
+The fictional business is "Plomería Rápida Miami / Rapid Plumbing Miami".
+
+1. Every call starts with a disclosure in English and Spanish that the caller
+   is speaking with an AI assistant and the call is recorded (Florida requires
+   all-party consent for recording).
+2. Caller can speak English, Spanish, or switch mid-call; agent answers in the
+   language the caller is using.
+3. Agent collects: name, callback phone, service address, problem description,
+   urgency (emergency now / soon / just a quote), preferred time window,
+   preferred language.
+4. If urgent (active leak, flooding, no water, gas smell, no AC in heat), agent
+   marks it EMERGENCY. Gas smell: tell caller to leave the house and call 911 /
+   the gas company first.
+5. Agent offers real free slots from the Google Calendar and books one. The
+   booked event contains all collected details.
+6. If the booking fails for any reason, the call must not just fail: the
+   caller is told someone will call back, and the owner still gets the SMS.
+7. After every call, the owner gets one SMS summary (language, name, phone,
+   address, problem, urgency, booked time or "NOT BOOKED - call back").
+8. Every call is logged with duration, language(s) detected, outcome, and the
+   vendor-reported cost, so we can compute cost per minute.
+9. A simple endpoint or CLI command reports: number of calls, total minutes,
+   total cost, average cost per minute, booking success rate.
+10. Webhooks from the voice platform must be authenticated (shared secret /
+    signature); unauthenticated requests are rejected and an unconfigured
+    secret refuses everything.
+
+## Not in scope
+
+- Real clients, multi-tenant, admin UI, billing, onboarding flows.
+- Field-service tool integrations (Housecall Pro, ServiceTitan, Jobber).
+- Outbound calling of any kind (TCPA risk; we only answer inbound).
+- Mexico / pesos.
+
+## How I'll know it works
+
+- I call the number in English and get a booking on the calendar plus an SMS.
+- My partner calls in Spanish, switches to English mid-call, and gets the same.
+- An "emergency" call is flagged as EMERGENCY in both the event and the SMS.
+- With the calendar credentials broken, the caller still hears a callback
+  promise and the owner still gets an SMS marked NOT BOOKED.
+- The cost report shows a real cost per minute after 10 test calls.
+
+## Tasks
+
+# 001 — Bilingual demo receptionist: tasks
+
+Informal spec: `00-informal.md`. Stack: Python 3.10+, FastAPI, SQLModel/SQLite,
+`mvp` conformance tier. Every external vendor (Twilio telephony/SMS, Retell/Vapi
+voice platform, Google Calendar) sits behind an adapter protocol and is faked in
+tests — no test touches the real network. Business logic never imports a vendor
+SDK type.
+
+## Tasks
+
+### 1. Domain value objects and enums
+
+`Language` and `Urgency` enums and the `CallerDetails` value object holding
+name, callback phone, service address, problem description, urgency, preferred
+time window, and preferred language.
+
+- `Language` is a closed enum (`EN`, `ES`); parsing any other string fails.
+- `Urgency` is a closed enum (`EMERGENCY_NOW`, `SOON`, `QUOTE`); parsing any
+  other string fails.
+- `CallerDetails` requires every field to be a non-empty string, except the
+  preferred time window which may be empty; constructing with a missing/empty
+  required field raises a domain validation error naming the field.
+- No behavior beyond construction/validation lives here.
+
+### 2. Bilingual disclosure text
+
+A function/constant returning the fixed call-opening disclosure.
+
+- The text contains an English sentence and a Spanish sentence.
+- The text states the caller is speaking with an AI assistant and that the call
+  is recorded (all-party consent).
+
+### 3. Webhook authentication
+
+A dependency that authenticates every voice-platform webhook with a shared
+secret (HMAC signature).
+
+- The signature is computed over the raw request body using the configured
+  secret.
+- Signature comparison is constant-time.
+- Valid signature → request proceeds; missing or invalid signature → HTTP 401.
+- Secret unconfigured → HTTP 503 and nothing proceeds (fail closed, never open).
+
+### 4. Voice platform adapter protocol and normalized events
+
+A `VoicePlatform` protocol (the port) plus a vendor-neutral `EndOfCallEvent`.
+
+- The protocol exposes normalization of the two vendor payloads (Retell, Vapi)
+  into the same internal `EndOfCallEvent` (call id, duration seconds, cost in
+  minor units, detected languages, outcome).
+- Business logic (end-of-call handler, orchestration) depends on the protocol,
+  never on a vendor-specific type.
+- A vendor adapter that cannot parse its payload returns a typed parse error,
+  never a silently-defaulted event.
+
+### 5. Calendar adapter protocol
+
+A `CalendarGateway` protocol (the port) over Google Calendar.
+
+- `list_free_slots(start, end)` returns the free slots in the range, sorted by
+  start.
+- `book(slot, details)` returns the created event id on success.
+- Expected failures (slot taken, calendar unavailable) are typed
+  `CalendarError` values, not exceptions.
+
+### 6. SMS adapter protocol
+
+An `SmsGateway` protocol (the port) over Twilio.
+
+- `send(to, body)` returns success for a delivered message.
+- Delivery failure is a typed `SmsError`, not an exception.
+
+### 7. Urgency classification
+
+A pure function classifying a call as emergency.
+
+- Problem descriptions matching any of "active leak", "flooding", "no water",
+  "no AC" in heat, or "gas smell" classify EMERGENCY.
+- "Gas smell" additionally returns a safety instruction (leave the house; call
+  911 / the gas company first).
+- A caller-declared urgency of `EMERGENCY_NOW` classifies EMERGENCY even without
+  a keyword.
+- Ordinary descriptions with `SOON`/`QUOTE` urgency classify non-emergency.
+
+### 8. Booking service
+
+Business logic that selects a free slot and books it through the calendar port.
+
+- Only slots reported free by the calendar are offered/bookable.
+- The created event carries all collected details (name, phone, address,
+  problem, urgency, language) in its content.
+- A booking failure from the calendar port surfaces as a typed `NOT_BOOKED`
+  result, never a crash.
+
+### 9. Call orchestration service
+
+The per-call flow: classify urgency, book a slot, degrade gracefully, and return
+a call outcome.
+
+- Happy path returns a `BOOKED` outcome (event id) with the emergency flag.
+- When booking fails, returns a `NOT_BOOKED` outcome and still triggers the
+  owner notification.
+- The returned outcome carries the safety instruction when classification
+  produced one.
+
+### 10. Call log model and repository
+
+SQLModel `CallLog` and a repository over SQLite.
+
+- A log row stores: call id, duration seconds, detected languages, outcome,
+  vendor-reported cost (minor units), and timestamp.
+- The repository exposes `add` and `list_all` (for the report).
+
+### 11. SMS summary composer
+
+A pure function mapping a call outcome to the owner SMS text.
+
+- The summary contains language, name, phone, address, problem, urgency, and
+  either the booked time or the literal `NOT BOOKED - call back`.
+
+### 12. End-of-call handler
+
+The operation run when the voice platform reports a call ended.
+
+- Persists one `CallLog` from the normalized end-of-call event.
+- Sends exactly one owner SMS summary via the SMS port.
+- A failed SMS send does not lose the persisted log (the log is written even
+  when SMS fails).
+
+### 13. Cost report
+
+A service and surface (HTTP endpoint + CLI command) computing demo metrics.
+
+- Computes: number of calls, total minutes, total cost, average cost per minute,
+  and booking success rate (booked calls / total calls).
+- Average cost per minute = total cost / total minutes; zero calls yields a
+  zeroed report, never a division by zero.
+- An HTTP endpoint returns the report as JSON; a CLI command prints the same
+  numbers.
+
+## Open questions
+
+1. Which voice platform ships first — Retell or Vapi? The protocol supports
+   both; only one concrete adapter is needed for the demo. (Assumption: one
+   vendor adapter is implemented; the other is a documented stub.)
+2. Where does the conversational script live — the full agent prompt, field
+   prompts, and where the disclosure is actually *spoken*? The backend provides
+   the disclosure *text*, but the voice platform's agent prompt is configured in
+   the vendor console, not in this repo. Confirm the disclosure task is the only
+   script-owned-by-backend piece.
+3. Callback phone format: is non-empty sufficient for the demo, or must it be
+   E.164-validated? (Assumption: non-empty only.)
+4. Preferred time window: free text or structured (start/end)? Is it matched to
+   calendar slots or informational only? (Assumption: informational free text;
+   slot selection is by actual free slots.)
+5. "Someone will call back" on booking failure: is the owner's manual callback
+   from the SMS enough, with no auto-scheduling? (Assumption: yes — no outbound
+   calling, TCPA.)
+6. Vendor-reported cost: which unit/currency does the vendor report, and does
+   the end-of-call webhook carry it for both vendors? (Assumption: integer minor
+   units, USD cents, present in the end-of-call payload.)
+7. Slot length and booking horizon (how far ahead to list free slots)?
+   (Assumption: a fixed configurable slot length and horizon — e.g. 1 hour /
+   14 days; exact values deferred to config.)
+8. Timezone for "preferred time window" and calendar math — assume
+   America/New_York (Miami)? (Assumption: yes, configurable.)
+
+## Resolved at human gate (2026-11-23)
+
+1. Voice vendor: Retell AI ships first as the concrete adapter; Vapi is a stub implementing the same protocol.
+2. Conversational script lives in the vendor console; backend provides only the bilingual disclosure text.
+3. Callback phone: validate as US E.164; if invalid, keep the raw value and mark it unvalidated (never drop it).
+4. Preferred time window: free text; booking service offers the 3 nearest free slots from the calendar.
+5. "Call back" = manual owner callback from the SMS. No automated outbound calls.
+6. Cost: store vendor-reported cost in USD; null when the vendor does not send it; report excludes nulls from cost-per-minute and counts them separately.
+7. Slots: 1 hour, horizon 7 days, both configurable.
+8. Timezone: America/New_York, configurable.
+
+## Acceptance scenarios
+
+## AC-001-01 — Construct a valid CallerDetails
+## AC-001-02 — Reject a missing required field
+## AC-001-03 — Reject an unknown enum value
+## AC-001-04 — Disclosure is bilingual
+## AC-001-05 — Disclosure states AI + recording consent
+## AC-001-06 — Valid signature is accepted
+## AC-001-07 — Missing or invalid signature is rejected
+## AC-001-08 — Unconfigured secret refuses everything
+## AC-001-09 — Vendor payloads normalize to one event
+## AC-001-10 — Malformed payload yields a typed parse error
+## AC-001-11 — List free slots in range
+## AC-001-12 — Book a slot returns the event id
+## AC-001-13 — Booking failure is a typed error
+## AC-001-14 — Send delivers the message
+## AC-001-15 — Delivery failure is a typed error
+## AC-001-16 — Emergency keywords classify EMERGENCY
+## AC-001-17 — Gas smell yields EMERGENCY plus a safety instruction
+## AC-001-18 — Ordinary problem is not an emergency
+## AC-001-19 — Declared emergency-now forces EMERGENCY
+## AC-001-20 — Only free slots are offered
+## AC-001-21 — Booked event carries all collected details
+## AC-001-22 — Booking failure degrades to NOT_BOOKED
+## AC-001-23 — Happy path books a slot
+## AC-001-24 — Booking failure still notifies the owner
+## AC-001-25 — Gas emergency surfaces the safety instruction
+## AC-001-26 — A call is persisted with its fields
+## AC-001-27 — Logs are listed for the report
+## AC-001-28 — Summary contains every collected field
+## AC-001-29 — Booked summary shows the booked time
+## AC-001-30 — Not-booked summary says call back
+## AC-001-31 — End of call persists the log and sends one SMS
+## AC-001-32 — SMS failure does not lose the log
+## AC-001-33 — Report counts calls and total minutes
+## AC-001-34 — Report totals cost and average cost per minute
+## AC-001-35 — Report computes booking success rate
+## AC-001-36 — Report is exposed over HTTP and CLI
+
+## Verification
+
 # 25-verification — 001-bilingual-demo-receptionist
 
 Re-verification attempt 1, phase 1 (first full run). Pipeline mode: full. Autopilot: false.
@@ -302,3 +610,82 @@ Runs: CI 45414539612; Security scans 45414539998.
 Failing check IDs: none. Last log excerpt: n/a (no failures).
 
 Refresh verdict: **PASS** — phase-2 remains green on head 0736f46.
+
+## Quality gates
+
+# 30-report — 001-bilingual-demo-receptionist
+
+Pipeline mode: full. Autopilot: false. Tier: mvp (README.md line 4). Stack: Python/FastAPI.
+
+## Verdict: GREEN
+
+## Verifier verdict (carried forward)
+PASS (`25-verification.md`, phase-1 attempt 2).
+
+## Mutation score
+skipped — mvp tier (mutation testing is a production-tier gate per docs/spec-pipeline/coder.md §Conformance tiers). No mutation run performed; no survivors; no scope/score to report.
+
+## Equivalent mutants
+none (no mutation run).
+
+## Complexity summary (carried from Refactorer / Verifier)
+ruff C901 max-complexity 6 over app, tests: exit 0. mypy app: 55 files, no issues.
+Design-principles gate: 0 FAIL, 11 WARN (4 DRY import/field-block duplications, 1 LSP isinstance x3 in app/services/booking_service.py, 6 naming >3-params) — flagged to Architect, not blocking.
+
+## Evidence: final test status
+
+command: .standards/scripts/agent-test-summary.sh --run /tmp/pipeline/001-mut-suite.log -- .venv/bin/pytest -q -rs
+exit: 0
+at: 2026-11-24T08:45:12Z
+Test-run hash: 3881da90b9fe2aa3508f810704d9acd278283c5db1b5f03cc6a3aee402782c41
+(pre-run and post-run hash identical)
+
+SUMMARY: mode=run exit=0 signal=0 log_lines=9
+Reuse check (`test-run-reuse.sh --check 25-verification.md`) returned `RERUN hash-mismatch` (exit 1), so the suite was re-run rather than reused. The Verifier's own run was 163 passed; the .standards submodule pointer moved since (fix 536d67a), which the hash accounts for.
+Note: the hash tool printed `fatal: Unable to hash .standards` on stderr (submodule), non-fatal.
+
+## Remediation record
+- Phase 1: one BLOCK (gate `traceability`, tooling: standards script did not scan Python tests) — resolved at phase-1 attempt 2 via user-authorized fix in .standards (536d67a, branch fix/traceability-python-tests) and scoped re-verification. Phase 1 budget used 1 of 3 retries... attempts: 2.
+- Phase 2: none. Phase 3: none.
+
+## Notes for PR Opener
+- Bump `.standards` submodule pointer to 536d67a (or merged successor) so CI reproduces the traceability pass.
+
+PR: https://github.com/RexiAI/recepcionista-ai/pull/6
+Commits: 3 (fix remediation, standards bump, spec docs) + this record commit
+
+Round 2 (phase 2): rebased onto origin/main 493b3c8, re-pinned ci-security to 6eb2287; standards pointer kept at ce86d78.
+
+## 40-deploy.md
+
+# Deploy verification (stage 5c)
+
+Repo classification: non-frontend (Python/FastAPI backend)
+Deploy URL: n/a
+Build status: skip
+Health check status: skip
+E2E verdict: skip
+Phase-3 attempt count: 0
+Timestamp: 2026-11-24T14:36:47Z
+
+## Evidence: classification
+command: ls vercel.json package.json
+exit: 2
+at: 2026-11-24T14:36:47Z
+ls: cannot access 'vercel.json': No such file or directory
+ls: cannot access 'package.json': No such file or directory
+
+No vercel.json, no package.json with a frontend framework, no Vercel Git integration.
+No deployment was created; vercel deploy never run.
+
+Verdict: SKIPPED — Non-frontend repo — deploy verification not applicable
+
+## 45-decisions.md
+
+Condition: Pipeline mode for /home/dbueno/projects/recepcionista-ai/specs/001-bilingual-demo-receptionist
+Options: lite, full
+Chosen: full
+Why: classifier: 36 acceptance scenarios exceed the lite maximum of 5
+Reversibility: append a new entry with an explicit lite or full token
+At: 2026-11-24T08:24:30Z
+
