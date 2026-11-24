@@ -22,10 +22,11 @@ permissions:
 
 jobs:
   security:
-    uses: RexiAI/my-engineering-standards/.github/workflows/ci-security.yml@1a3ae8f37071ecb3ac93725ebd9e64a3a88dba5b # pinned; bump deliberately, never track a branch
+    uses: RexiAI/my-engineering-standards/.github/workflows/ci-security.yml@dbbeb4672c5a2e33b06f04398aa45d88941b6aa2 # pinned; bump deliberately, never track a branch
     with:
       codeql-enabled: true
       codeql-languages: python
       trivy-enabled: true
+      sarif-upload: false # private repo without GitHub Code Security; jobs fail on findings directly
     secrets:
       GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
