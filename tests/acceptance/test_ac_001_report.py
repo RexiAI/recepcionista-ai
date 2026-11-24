@@ -20,14 +20,25 @@ from tests.support.rig import running_app
 
 def three_calls() -> list[CallLogEntry]:
     return [
-        make_entry(call_id="call-1", duration_seconds=120, cost_minor_units=60),
+        make_entry(
+            call_id="call-1",
+            duration_seconds=120,
+            cost_minor_units=60,
+            backend_outcome=CallOutcome.BOOKED,
+        ),
         make_entry(
             call_id="call-2",
             duration_seconds=180,
             cost_minor_units=120,
             outcome=CallOutcome.NOT_BOOKED,
+            backend_outcome=CallOutcome.NOT_BOOKED,
         ),
-        make_entry(call_id="call-3", duration_seconds=60, cost_minor_units=30),
+        make_entry(
+            call_id="call-3",
+            duration_seconds=60,
+            cost_minor_units=30,
+            backend_outcome=CallOutcome.BOOKED,
+        ),
     ]
 
 
@@ -50,10 +61,10 @@ def test_ac_001_34_report_totals_cost_and_average_cost_per_minute() -> None:
 def test_ac_001_35_report_computes_booking_success_rate() -> None:
     """AC-001-35: report computes booking success rate."""
     calls = [
-        make_entry(call_id="call-1", outcome=CallOutcome.BOOKED),
-        make_entry(call_id="call-2", outcome=CallOutcome.BOOKED),
-        make_entry(call_id="call-3", outcome=CallOutcome.NOT_BOOKED),
-        make_entry(call_id="call-4", outcome=CallOutcome.NOT_BOOKED),
+        make_entry(call_id="call-1", backend_outcome=CallOutcome.BOOKED),
+        make_entry(call_id="call-2", backend_outcome=CallOutcome.BOOKED),
+        make_entry(call_id="call-3", backend_outcome=CallOutcome.NOT_BOOKED),
+        make_entry(call_id="call-4", backend_outcome=CallOutcome.NOT_BOOKED),
     ]
 
     report = build_cost_report(calls)

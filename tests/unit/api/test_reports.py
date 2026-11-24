@@ -22,4 +22,5 @@ def test_empty_database_reports_zeros(tmp_path: Path) -> None:
         "averageCostPerMinuteMinorUnits": 0.0,
         "callsWithoutCost": 0,
         "bookingSuccessRate": 0.0,
+        "callsWithoutOutcome": 0,
     }
