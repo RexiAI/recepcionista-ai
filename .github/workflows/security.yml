@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   security:
-    uses: RexiAI/my-engineering-standards/.github/workflows/ci-security.yml@21046d96796467f8238d6d613ce3a552bf3fced0 # pinned; bump deliberately, never track a branch
+    uses: RexiAI/my-engineering-standards/.github/workflows/ci-security.yml@78d2adc5c667dcdfa5c99d9fd68030dc00f88709 # pinned; bump deliberately, never track a branch
     with:
       codeql-enabled: true
       trivy-enabled: true
