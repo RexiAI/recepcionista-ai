@@ -35,3 +35,6 @@ Note: the hash tool printed `fatal: Unable to hash .standards` on stderr (submod
 
 ## Notes for PR Opener
 - Bump `.standards` submodule pointer to 536d67a (or merged successor) so CI reproduces the traceability pass.
+
+PR: https://github.com/RexiAI/recepcionista-ai/pull/6
+Commits: 3 (fix remediation, standards bump, spec docs) + this record commit
