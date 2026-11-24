@@ -25,6 +25,8 @@ class CallerDetailsIn(BaseModel):
     preferred_language: Language = Field(alias="preferredLanguage")
     preferred_time_window: str = Field(default="", alias="preferredTimeWindow")
 
+    gas_leak_suspected: bool | None = Field(default=None, alias="gasLeakSuspected")
+
     def to_domain(self) -> CallerDetails:
         return CallerDetails(
             name=self.name,
@@ -34,6 +36,7 @@ class CallerDetailsIn(BaseModel):
             urgency=self.urgency,
             preferred_language=self.preferred_language,
             preferred_time_window=self.preferred_time_window,
+            gas_leak_suspected=self.gas_leak_suspected,
         )
 
 

@@ -19,9 +19,12 @@ class CallLogEntry:
     outcome: CallOutcome
     cost_minor_units: int | None
     recorded_at: datetime
+    backend_outcome: CallOutcome | None = None
 
     @classmethod
-    def from_event(cls, event: EndOfCallEvent) -> CallLogEntry:
+    def from_event(
+        cls, event: EndOfCallEvent, backend_outcome: CallOutcome | None = None
+    ) -> CallLogEntry:
         """Map a normalized end-of-call event onto a log entry."""
         return cls(
             call_id=event.call_id,
@@ -30,4 +33,5 @@ class CallLogEntry:
             outcome=event.outcome,
             cost_minor_units=event.cost_minor_units,
             recorded_at=event.ended_at,
+            backend_outcome=backend_outcome,
         )

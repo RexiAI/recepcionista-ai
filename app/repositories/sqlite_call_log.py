@@ -21,6 +21,7 @@ def _to_row(entry: CallLogEntry) -> CallLogRow:
         cost_minor_units=entry.cost_minor_units,
         # SQLModel's datetime column rejects naive values on write.
         recorded_at=ensure_utc(entry.recorded_at),
+        backend_outcome=entry.backend_outcome.value if entry.backend_outcome else None,
     )
 
 
@@ -33,6 +34,7 @@ def _to_entry(row: CallLogRow) -> CallLogEntry:
         outcome=CallOutcome(row.outcome),
         cost_minor_units=row.cost_minor_units,
         recorded_at=ensure_utc(row.recorded_at),
+        backend_outcome=CallOutcome(row.backend_outcome) if row.backend_outcome else None,
     )
 
 

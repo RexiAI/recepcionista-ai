@@ -71,5 +71,6 @@ def make_entry(**overrides: Any) -> CallLogEntry:
         "outcome": CallOutcome.BOOKED,
         "cost_minor_units": 60,
         "recorded_at": ENDED_AT,
+        "backend_outcome": None,
     }
     return CallLogEntry(**{**values, **overrides})
