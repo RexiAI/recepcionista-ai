@@ -242,3 +242,35 @@ Diagnosis / classification:
 - No behavior (Coder) or structure (Refactorer) failures: all test, lint, typecheck, bandit, contract, integration checks PASS.
 
 Round 1 verdict: **FAIL** (2 checks, both tooling/infra). Route to tooling/workflow config, not Coder/Refactorer.
+
+### Round 2 (phase 2, round index 2; SPEC_PHASE2_RETRIES=1 → attempt 2 of max 3) — scoped re-check
+
+PR: https://github.com/RexiAI/recepcionista-ai/pull/6 — head 64d8d62c4409c9b0b0c3bffeb773557d14c3e191 (rebased onto main 493b3c8; ci-security pinned to standards 6eb2287: codeql-languages: python, actions: read, sarif-upload: false)
+
+## Evidence: post-PR CI check round 2
+
+command: gh pr checks 6 --watch --interval 30; gh pr checks 6 --json name,state,bucket,workflow,link; gh api repos/RexiAI/recepcionista-ai/commits/64d8d62c4409c9b0b0c3bffeb773557d14c3e191/check-runs
+exit: 0
+at: 2026-11-24T14:25:46Z
+
+Previously failing (scoped re-check), run 45413668124:
+| Check ID | Check | bucket | Result |
+|---|---|---|---|
+| 138513938976 | security / CodeQL SAST | pass | PASS |
+| 138513939683 | security / Trivy Filesystem Scan | pass | PASS |
+
+Previously green (confirmation), run 45413667343:
+| Check ID | Check | bucket | Result |
+|---|---|---|---|
+| 138513937156 | Unit Tests | pass | PASS |
+| 138513936674 | Lint & Format | pass | PASS |
+| 138513936945 | Typecheck | pass | PASS |
+| 138513936136 | Security Scan | pass | PASS |
+| 138514122566 | Contract Tests | pass | PASS |
+| 138514304326 | Integration Tests | pass | PASS |
+| 138514451043 | Build & Release | skipping | SKIPPED (main-push only) |
+| 138514451991 | Docker Build & Push | skipping | SKIPPED (main-push only) |
+
+Failing check IDs: none. Last log excerpt: n/a (no failures).
+
+Round 2 verdict: **PASS** — phase-2 post-PR CI loop green at attempt 2 of max 3.
