@@ -37,6 +37,7 @@ class CallerDetails:
     urgency: Urgency
     preferred_language: Language
     preferred_time_window: str = ""
+    gas_leak_suspected: bool | None = None
 
     def __post_init__(self) -> None:
         for field_name in REQUIRED_TEXT_FIELDS:

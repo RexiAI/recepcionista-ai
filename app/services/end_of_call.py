@@ -32,7 +32,7 @@ class EndOfCallHandler:
         self._owner_phone = owner_phone
 
     def handle(self, event: EndOfCallEvent, result: CallResult) -> EndOfCallOutcome:
-        entry = CallLogEntry.from_event(event)
+        entry = CallLogEntry.from_event(event, backend_outcome=result.status)
         # Persist first: a delivery failure must never lose the call record.
         self._logs.add(entry)
         sms_error = notify_owner(self._sms, self._owner_phone, result)

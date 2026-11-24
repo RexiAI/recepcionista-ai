@@ -59,3 +59,25 @@ def test_gas_smell_still_carries_the_instruction_when_declared_emergency() -> No
 
     assert classification.is_emergency is True
     assert classification.safety_instruction is not None
+
+
+def test_normalization_strips_enye_and_collapses_whitespace() -> None:
+    from app.domain.urgency import _normalize
+
+    assert _normalize("  SE   INUNDÓ el  baño ") == "se inundo el bano"
+
+
+def test_heat_word_alone_is_not_an_emergency() -> None:
+    classification = classify_urgency(
+        make_details(problem_description="hace mucho calor", urgency=Urgency.SOON)
+    )
+
+    assert classification.is_emergency is False
+
+
+def test_bare_fuga_de_agua_is_not_an_emergency() -> None:
+    classification = classify_urgency(
+        make_details(problem_description="hay una fuga de agua", urgency=Urgency.SOON)
+    )
+
+    assert classification.is_emergency is False

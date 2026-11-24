@@ -55,9 +55,9 @@ def test_zero_duration_does_not_divide_by_zero() -> None:
 
 def test_success_rate_counts_only_booked_calls() -> None:
     entries = [
-        make_entry(call_id="call-1", outcome=CallOutcome.BOOKED),
-        make_entry(call_id="call-2", outcome=CallOutcome.NOT_BOOKED),
-        make_entry(call_id="call-3", outcome=CallOutcome.NOT_BOOKED),
+        make_entry(call_id="call-1", backend_outcome=CallOutcome.BOOKED),
+        make_entry(call_id="call-2", backend_outcome=CallOutcome.NOT_BOOKED),
+        make_entry(call_id="call-3", backend_outcome=CallOutcome.NOT_BOOKED),
     ]
 
     assert build_cost_report(entries).booking_success_rate == 1 / 3

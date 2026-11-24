@@ -20,3 +20,5 @@ class CallLogRow(SQLModel, table=True):
     outcome: str
     cost_minor_units: int | None = Field(default=None)
     recorded_at: datetime
+    # Outcome the backend itself produced; NULL when no /outcome call preceded the webhook.
+    backend_outcome: str | None = Field(default=None)

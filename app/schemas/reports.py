@@ -18,6 +18,7 @@ class CostReportOut(BaseModel):
     average_cost_per_minute_minor_units: float = Field(alias="averageCostPerMinuteMinorUnits")
     calls_without_cost: int = Field(alias="callsWithoutCost")
     booking_success_rate: float = Field(alias="bookingSuccessRate")
+    calls_without_outcome: int = Field(alias="callsWithoutOutcome")
 
     @classmethod
     def from_report(cls, report: CostReport) -> CostReportOut:
@@ -28,4 +29,5 @@ class CostReportOut(BaseModel):
             average_cost_per_minute_minor_units=report.average_cost_per_minute_minor_units,
             calls_without_cost=report.calls_without_cost,
             booking_success_rate=report.booking_success_rate,
+            calls_without_outcome=report.calls_without_outcome,
         )
