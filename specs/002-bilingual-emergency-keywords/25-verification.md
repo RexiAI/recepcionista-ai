@@ -109,3 +109,33 @@ at: 2026-11-24T14:59:55Z
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
 211 passed, 1 warning in 3.01s
+
+## Post-PR CI check
+
+### Round 1 (phase 2, SPEC_PHASE2_RETRIES=0)
+
+PR: https://github.com/RexiAI/recepcionista-ai/pull/9 — head 72c16bc670779c03bf2519adb2123b49df66ce4d (confirmed via `gh pr view 9 --json headRefOid`)
+
+command: gh pr checks 9 --repo RexiAI/recepcionista-ai --watch ; gh pr checks 9 --repo RexiAI/recepcionista-ai --json name,state,bucket,workflow,link
+exit: 0
+at: 2026-11-24T15:03:37Z
+
+| Check | Workflow | bucket | Result |
+|---|---|---|---|
+| Unit Tests (138539404631) | CI | pass | PASS |
+| Integration Tests (138539757058) | CI | pass | PASS |
+| Contract Tests (138539584963) | CI | pass | PASS |
+| Lint & Format (138539404818) | CI | pass | PASS |
+| Typecheck (138539403784) | CI | pass | PASS |
+| Security Scan (138539404533) | CI | pass | PASS |
+| security / CodeQL SAST (138539350818) | Security scans | pass | PASS |
+| security / Trivy Filesystem Scan (138539351259) | Security scans | pass | PASS |
+| Build & Release (138539891475) | CI | skipping | not a fail (main-only job) |
+| Docker Build & Push (138539893530) | CI | skipping | not a fail (main-only job) |
+
+command: gh api repos/RexiAI/recepcionista-ai/commits/72c16bc670779c03bf2519adb2123b49df66ce4d/check-runs
+exit: 0
+Check runs with conclusion == "failure": none.
+
+Failing check IDs: none. Last log excerpt: n/a (no failure).
+Round 1 verdict: **PASS** — CI green; phase-2 budget unused (0/3).
