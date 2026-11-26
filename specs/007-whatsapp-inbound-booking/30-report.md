@@ -33,3 +33,5 @@ Phase 1: 1 BLOCK (traceability, AC-010-05 untraced), resolved at attempt 2 of 3.
 - Item 1 (parse-before-verify): resolved by this spec's global-secret design.
 - Item 2 (multi-entry partial processing): resolved by this spec's global-secret design.
 - Item 3 (sanitize logged unknown phone_number_id): remains OPEN — app/api/routers/meta_webhooks.py:78 still logs `ident` raw (`log.warning("unknown whatsapp phone_number_id: %s", ident)`).
+
+PR: https://github.com/RexiAI/recepcionista-ai/pull/16 (10 task commits + 1 record commit)
