@@ -25,6 +25,12 @@ class Messages:
     when: str
     owner_booking: str
     owner_quota_exhausted: str
+    menu_body: str
+    menu_cita: str
+    menu_reserva: str
+    menu_otro: str
+    handoff_notice: str
+    owner_handoff: str
 
 
 SPANISH = Messages(
@@ -47,6 +53,12 @@ SPANISH = Messages(
         "Has agotado los seguimientos de WhatsApp de este mes: "
         "ya no enviaremos mensajes a las llamadas perdidas."
     ),
+    menu_body="¿En qué podemos ayudarte?",
+    menu_cita="Cita",
+    menu_reserva="Reserva",
+    menu_otro="Otro",
+    handoff_notice="El responsable te responderá en breve.",
+    owner_handoff="Un cliente ({phone}) quiere hablar contigo por WhatsApp. Canal: {transport}.",
 )
 
 ENGLISH = Messages(
@@ -69,6 +81,12 @@ ENGLISH = Messages(
         "You have used up this month's WhatsApp follow-ups: "
         "missed calls will no longer get a message."
     ),
+    menu_body="How can we help you?",
+    menu_cita="Appointment",
+    menu_reserva="Booking",
+    menu_otro="Other",
+    handoff_notice="The owner will reply to you shortly.",
+    owner_handoff="A customer ({phone}) wants to talk to you on WhatsApp. Channel: {transport}.",
 )
 
 
