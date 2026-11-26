@@ -124,6 +124,8 @@ def es_followup(**overrides: Any) -> dict[str, Any]:
         "owner_phone": ES_OWNER_PHONE,
         "contact_mode": "whatsapp_followup",
         "voice": None,
+        # spec 006: whatsapp_followup tenants must have a telephony routing number.
+        "telephony": {"phone_number": "+34910000001"},
         "plan": {
             "id": "es_whatsapp_30",
             "voice_minutes_per_month": 0,
