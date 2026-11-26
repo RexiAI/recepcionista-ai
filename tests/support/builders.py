@@ -96,7 +96,7 @@ def make_tenant_data(**overrides: Any) -> dict[str, Any]:
             "max_options": 3,
             "slot_length_minutes": 60,
             "booking_horizon_days": 7,
-            "display_format": "%H:%M",
+            "display_format": "preset:es",
         },
         "plan": {
             "id": "us_premium_600",

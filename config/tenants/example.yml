@@ -50,6 +50,10 @@ handoff:                      # optional; what happens after the customer picks 
   # RECEPTIONIST_MESSAGE_LOG_RETENTION_DAYS days (platform env var, integer 1-365, default 90), at startup and every 24 h.
   # The log only feeds the inbox view; conversation state is not affected by the purge.
 
+# admin:                      # optional; enables the tenant admin page /v1/admin/<tenant_id>
+#   password_hash_env: EXAMPLE_ADMIN_PASSWORD_HASH   # NAME of the env var holding the Argon2id hash of the admin password
+#   (needs platform env RECEPTIONIST_ADMIN_SESSION_SECRET to sign the session cookie)
+
 voice:                        # required when contact_mode is ai_voice
   provider: in_memory
   phone_number: "+13055550191"   # E.164; unique across tenants (voice + telephony)
@@ -69,10 +73,13 @@ staff:                        # list of {name, provider_id, event_type_id}
     # event_type_id: "12345"    # required for calcom (digits) / calendly (event type URI)
 
 slots:
-  max_options: 3              # integer >= 1
+  max_options: 3              # integer 1..10 (10 = WhatsApp list row limit)
   slot_length_minutes: 60     # integer >= 1
   booking_horizon_days: 7     # integer >= 1
-  display_format: "%a %d %b %H:%M"   # string; semantics owned by a later spec
+  # preset:<id> with id es | us | iso | mx_ar, or a custom template using only the placeholders
+  # {staff} {time} {weekday} {date} (must contain {time}, max 100 chars). The rendered text must fit
+  # a WhatsApp list row title (24 chars). strftime directives (%H:%M) are not accepted.
+  display_format: "preset:es"
 
 plan:                         # required
   id: us_premium_600          # es_whatsapp_30 | es_whatsapp_voice_60 | us_premium_600

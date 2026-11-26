@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import tempfile
+from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -10,7 +11,9 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from app.core.webhook_signatures import valid_meta_signature, valid_twilio_signature
+from app.domain.events import Slot
 from app.domain.money import format_minor_units
+from app.domain.slot_format import format_slot
 from app.domain.whatsapp import FollowUpOutcome, FollowUpReason
 from app.services.followup import MissedCallFollowUpService
 from app.services.slot_offer import SlotOfferService
@@ -53,10 +56,14 @@ def test_followup_is_sent_at_most_once_per_call(repeats: int) -> None:
         assert len(rig.messaging.messages) == 1
 
 
+def _start(offered: Slot) -> datetime:
+    return offered.start
+
+
 @settings(deadline=None, max_examples=15)
 @given(
     spots=st.lists(HOURS, max_size=30, unique=True),
-    max_options=st.integers(1, 12),
+    max_options=st.integers(1, 10),
 )
 def test_slot_offer_is_bounded_and_ascending(
     spots: list[tuple[int, int]], max_options: int
@@ -75,8 +82,13 @@ def test_slot_offer_is_bounded_and_ascending(
             return
         rows = sent.rows
         assert len(rows) == min(len(spots), max_options, 10)
-        starts = sorted(slot(d, h).start for d, h in spots)[: len(rows)]
-        assert [r.title for r in rows] == [t.strftime(DISPLAY_FORMAT) for t in starts]
+        offered = sorted((slot(d, h, "ana" if d % 2 else "luis") for d, h in spots), key=_start)
+        names = {"ana": "Ana", "luis": "Luis"}
+        expected = [
+            format_slot(DISPLAY_FORMAT, names[str(s.staff_id)], s.start, "es-ES")
+            for s in offered[: len(rows)]
+        ]
+        assert [r.title for r in rows] == expected
         assert len(rows) <= min(max_options, 10)
 
 

@@ -26,7 +26,7 @@ slots:
   max_options: 3
   slot_length_minutes: 60
   booking_horizon_days: 7
-  display_format: "%a %d %b %H:%M"
+  display_format: "preset:es"
 
 plan:
   id: us_premium_600

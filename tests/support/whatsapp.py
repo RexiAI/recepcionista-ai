@@ -45,7 +45,7 @@ TWILIO_TOKEN = "twilio-token"
 BASE_URL = "https://example.test"
 VERIFY_TOKEN = "vt"
 APP_SECRET = "app-secret"
-DISPLAY_FORMAT = "%d/%m %H:%M"
+DISPLAY_FORMAT = "preset:es"
 
 
 def wa_data(**overrides: Any) -> dict[str, Any]:
