@@ -2,17 +2,21 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping
 from typing import Any, cast
 
 from fastapi import APIRouter, Depends, Request
 
-from app.api.deps import ContainerDep, EndOfCallHandlerDep
+from app.api.deps import CallLogStoreDep, ContainerDep
 from app.api.errors import ApiError
 from app.api.security import require_webhook_signature
 from app.domain.errors import error_code
 from app.domain.result import Err
 from app.schemas.calls import EndOfCallOut
+from app.services.end_of_call import EndOfCallHandler
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/webhooks/voice", tags=["webhooks"])
 
@@ -32,7 +36,7 @@ async def end_of_call(
     vendor: str,
     request: Request,
     container: ContainerDep,
-    handler: EndOfCallHandlerDep,
+    store: CallLogStoreDep,
 ) -> EndOfCallOut:
     """Handle one vendor end-of-call report."""
     payload = await _json_body(request)
@@ -46,10 +50,17 @@ async def end_of_call(
             400, "INVALID_PAYLOAD", f"{normalized.error.field}: {normalized.error.detail}"
         )
 
+    called_number = normalized.value.called_number
+    tenant = container.tenants.by_called_number(called_number)
+    if tenant is None:
+        log.warning("unknown tenant: called_number=%s vendor=%s", called_number, vendor)
+        raise ApiError(404, "UNKNOWN_TENANT", "no tenant owns the called number")
+
     result = container.sessions.get(normalized.value.call_id)
     if result is None:
         raise ApiError(404, "CALL_SESSION_NOT_FOUND", "no call session for this call id")
 
+    handler = EndOfCallHandler(logs=store, sms=tenant.sms, owner_phone=tenant.config.owner_phone)
     outcome = handler.handle(normalized.value, result)
     return EndOfCallOut(
         call_id=normalized.value.call_id,
