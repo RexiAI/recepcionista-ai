@@ -39,3 +39,5 @@ none (no BLOCK; Verifier attempt 1; SPEC_LOOP_COUNT=0, phase 1 retries 0, phase 
 ## Notes for PR body
 
 tests/acceptance/test_s003_ac_001_tenant_schema.py: AC-001-12 changed from "calcom rejected" to "booksy rejected" (human decision, 10-tasks.md); scenario ID preserved.
+
+PR: https://github.com/RexiAI/recepcionista-ai/pull/12 (draft); commits on branch for this spec: 9 (1 chore + 8 task)

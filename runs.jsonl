@@ -4,3 +4,4 @@
 {"specSlug":"003-tenant-yaml-config","gatesFailed":["traceability"],"warnings":["design-principles: 15 WARN"],"durationSec":95,"outcome":"fail","runId":"f00e4be8-42f8-44bd-beaf-85200d8fe8d6","loopCount":0,"phase1Retries":0,"phase2Retries":0}
 {"specSlug":"003-tenant-yaml-config","gatesFailed":[],"warnings":["design-principles: 15 WARN"],"durationSec":40,"outcome":"pass","runId":"edc9481b-8bb1-4267-91a4-eb39e83efd14","loopCount":1,"phase1Retries":1,"phase2Retries":0}
 {"specSlug":"003-tenant-yaml-config","gatesFailed":[],"warnings":["ci: Build & Release, Docker Build & Push skipped on pull_request"],"durationSec":180,"outcome":"pass","runId":"9319918d-60cc-41a6-8575-540f7aaed391","loopCount":1,"phase1Retries":1,"phase2Retries":0}
+{"specSlug":"004-calendar-providers","gatesFailed":[],"warnings":32,"durationSec":120,"outcome":"pass","runId":"3dab4aa7-3f30-4268-9676-37ffc1161f06","loopCount":0,"phase1Retries":0,"phase2Retries":0}
