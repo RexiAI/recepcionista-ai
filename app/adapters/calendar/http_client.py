@@ -8,7 +8,7 @@ cannot be completed comes back as an ``Err``. Headers are never logged.
 from __future__ import annotations
 
 import logging
-import random
+import secrets
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -40,7 +40,7 @@ HttpResult = Ok[httpx.Response] | Err[HttpFailure]
 
 
 def _random_jitter() -> float:
-    return random.uniform(0.0, JITTER_SECONDS)
+    return secrets.SystemRandom().uniform(0.0, JITTER_SECONDS)
 
 
 def _is_retryable(response: httpx.Response) -> bool:

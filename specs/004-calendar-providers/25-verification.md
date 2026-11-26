@@ -96,3 +96,44 @@ at: 2026-11-26T10:44:43Z
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+
+## Post-PR CI check
+
+### Round 1 (phase 2, attempt 1) — FAIL
+
+PR: https://github.com/RexiAI/recepcionista-ai/pull/12
+Head SHA: 90edfeb43b538a0d3c949c17be9bb9b96dc74c67
+
+command: gh pr checks 12 --repo RexiAI/recepcionista-ai --json name,state,bucket,workflow,link
+exit: 0
+at: 2026-11-26T10:48:20Z
+
+| Check | Workflow | Bucket | Result |
+|---|---|---|---|
+| Unit Tests | CI | pass | PASS |
+| Lint & Format | CI | pass | PASS |
+| Typecheck | CI | pass | PASS |
+| Integration Tests | CI | pass | PASS |
+| Contract Tests | CI | pass | PASS |
+| security / CodeQL SAST | Security scans | pass | PASS |
+| security / Trivy Filesystem Scan | Security scans | pass | PASS |
+| Security Scan | CI | fail | FAIL |
+| Build & Release | CI | skipping | not run (not a pass) |
+| Docker Build & Push | CI | skipping | not run (not a pass) |
+
+Failing check IDs (gh api repos/RexiAI/recepcionista-ai/commits/90edfeb.../check-runs, conclusion == "failure"):
+- Security Scan — 139856178382 (run 45804529230)
+
+Concrete failure reason (gh run view 45804529230 --log-failed), step `uv run bandit -r app/`:
+
+```
+>> Issue: [B311:blacklist] Standard pseudo-random generators are not suitable for security/cryptographic purposes.
+   Severity: Low   Confidence: High
+   CWE: CWE-330 (https://cwe.mitre.org/data/definitions/330.html)
+   Location: app/adapters/calendar/http_client.py:43:11
+42	def _random_jitter() -> float:
+43	    return random.uniform(0.0, JITTER_SECONDS)
+##[error]Process completed with exit code 1.
+```
+
+Diagnosis: new code in spec 004 (task AC-005 resilient HTTP, retry jitter) uses `random.uniform`; bandit B311 fails CI. Route: Coder/Refactorer (structural/security lint, no behavior change). Verifier does not fix. Phase-2 budget: 1 of 3 rounds used.
