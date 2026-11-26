@@ -44,3 +44,5 @@ From the Verifier's security notes:
 ## PR Opener reminder
 
 Spec-003 test AC-001-13 was legitimately changed (human-authorized, Task 1); the PR/commit body must record which assertion changed and why (TESTING.md §Tests That Encode a Defect step 6).
+
+PR: https://github.com/RexiAI/recepcionista-ai/pull/13 (draft); commits on branch: 9 (8 task commits + this record commit)

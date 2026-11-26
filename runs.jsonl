@@ -7,3 +7,4 @@
 {"specSlug":"004-calendar-providers","gatesFailed":[],"warnings":32,"durationSec":120,"outcome":"pass","runId":"3dab4aa7-3f30-4268-9676-37ffc1161f06","loopCount":0,"phase1Retries":0,"phase2Retries":0}
 {"specSlug":"004-calendar-providers","gatesFailed":["ci:Security Scan"],"warnings":0,"durationSec":180,"outcome":"fail","runId":"cc484805-a857-4d0d-97d8-644774dff3fa","loopCount":0,"phase1Retries":0,"phase2Retries":0}
 {"specSlug":"004-calendar-providers","gatesFailed":[],"warnings":2,"durationSec":180,"outcome":"pass","runId":"ece82259-a741-48da-887b-36533d04021b","loopCount":0,"phase1Retries":0,"phase2Retries":0}
+{"specSlug":"006-missed-call-whatsapp","gatesFailed":[],"warnings":["design-principles: 53 WARN"],"durationSec":91,"outcome":"pass","runId":"55b3f976-bb68-43d1-ac01-db926f787d3f","loopCount":0,"phase1Retries":0,"phase2Retries":0}
