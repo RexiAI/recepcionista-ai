@@ -21,6 +21,7 @@ from pydantic_core import InitErrorDetails
 
 from app.domain.e164 import E164_PATTERN
 from app.domain.phones import is_valid_for_country
+from app.domain.slot_format import validate_display_format
 
 CalendarProvider = Literal["in_memory", "calcom", "calendly"]
 MessagingProvider = Literal["in_memory", "meta_cloud"]
@@ -105,6 +106,7 @@ class StaffMember(_Strict):
     provider_id: NonEmpty
     event_type_id: NonEmpty | None = None
     price_minor_units: Annotated[int, Field(ge=0)] | None = None
+    visible: bool = True
 
 
 class BusinessSettings(_Strict):
@@ -119,11 +121,28 @@ class BusinessSettings(_Strict):
         return value
 
 
+MAX_LIST_OPTIONS = 10  # WhatsApp list row limit
+
+
+class AdminSettings(_Strict):
+    """Opt-in tenant admin page: the env var NAME holding the Argon2id password hash."""
+
+    password_hash_env: EnvName
+
+
 class SlotSettings(_Strict):
-    max_options: PositiveInt
+    max_options: Annotated[int, Field(ge=1, le=MAX_LIST_OPTIONS)]
     slot_length_minutes: PositiveInt
     booking_horizon_days: PositiveInt
     display_format: str
+
+    @field_validator("display_format")
+    @classmethod
+    def _display_format_is_usable(cls, value: str) -> str:
+        code = validate_display_format(value)
+        if code is not None:
+            raise ValueError(f"{code}: use preset:<es|us|iso|mx_ar> or a template with {{time}}")
+        return value
 
 
 class PlanSettings(_Strict):
@@ -152,6 +171,7 @@ class TenantConfig(_Strict):
     telephony: TelephonySettings | None = None
     business: BusinessSettings | None = None
     handoff: HandoffSettings = Field(default_factory=HandoffSettings)
+    admin: AdminSettings | None = None
     staff: tuple[StaffMember, ...]
     slots: SlotSettings
     owner_phone: Phone
@@ -249,6 +269,12 @@ class TenantConfig(_Strict):
     def _whatsapp_is_complete(self) -> TenantConfig:
         for key, message, value in self._whatsapp_problems():
             raise _error(key, message, value)
+        return self
+
+    @model_validator(mode="after")
+    def _someone_is_visible(self) -> TenantConfig:
+        if self.staff and not any(member.visible for member in self.staff):
+            raise _error(("staff",), "at least one staff member must be visible", None)
         return self
 
     @model_validator(mode="after")

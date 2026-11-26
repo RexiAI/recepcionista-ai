@@ -34,6 +34,11 @@ class Settings(BaseSettings):
 
     database_url: str = "sqlite:///./receptionist.db"
 
+    # Where tenant files live (the admin page writes them); same variable the loader reads.
+    tenants_dir: str = "config/tenants"
+    # Signs the admin session cookie; required as soon as any tenant enables the admin page.
+    admin_session_secret: str | None = None
+
     # Personal data in the inbox message log is deleted after this many days.
     message_log_retention_days: int = DEFAULT_RETENTION_DAYS
 
