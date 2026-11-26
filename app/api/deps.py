@@ -9,13 +9,14 @@ from typing import Annotated, cast
 from fastapi import Depends, Request
 from sqlmodel import Session
 
+from app.api.errors import ApiError
 from app.core.config import Settings
 from app.core.container import Container
 from app.core.db import engine_for
+from app.core.tenants import TenantContainer
 from app.domain.ports import CallLogStore
 from app.repositories.sqlite_call_log import SqliteCallLogStore
 from app.services.booking_service import BookingService
-from app.services.end_of_call import EndOfCallHandler
 from app.services.orchestration import CallOrchestrator
 
 
@@ -42,28 +43,31 @@ def get_call_log_store(settings: SettingsDep) -> Iterator[CallLogStore]:
 CallLogStoreDep = Annotated[CallLogStore, Depends(get_call_log_store)]
 
 
-def get_booking_service(settings: SettingsDep, container: ContainerDep) -> BookingService:
-    return BookingService(
-        calendar=container.calendar,
-        horizon=timedelta(days=settings.booking_horizon_days),
-    )
+DEFAULT_TENANT_ID = "default"
 
 
-def get_orchestrator(settings: SettingsDep, container: ContainerDep) -> CallOrchestrator:
+def get_default_tenant(container: ContainerDep) -> TenantContainer:
+    """The tenant the call-flow endpoint serves (it carries no tenant identifier)."""
+    tenant = container.tenants.by_tenant_id(DEFAULT_TENANT_ID)
+    if tenant is None:
+        raise ApiError(404, "UNKNOWN_TENANT", f"no tenant {DEFAULT_TENANT_ID!r} configured")
+    return tenant
+
+
+DefaultTenantDep = Annotated[TenantContainer, Depends(get_default_tenant)]
+
+
+def get_orchestrator(tenant: DefaultTenantDep, container: ContainerDep) -> CallOrchestrator:
     return CallOrchestrator(
-        booking=get_booking_service(settings, container),
-        sms=container.sms,
+        booking=BookingService(
+            calendar=tenant.calendar,
+            horizon=timedelta(days=tenant.config.slots.booking_horizon_days),
+        ),
+        sms=tenant.sms,
         sessions=container.sessions,
-        owner_phone=settings.owner_phone,
+        owner_phone=tenant.config.owner_phone,
         clock=container.clock,
     )
 
 
-def get_end_of_call_handler(
-    settings: SettingsDep, store: CallLogStoreDep, container: ContainerDep
-) -> EndOfCallHandler:
-    return EndOfCallHandler(logs=store, sms=container.sms, owner_phone=settings.owner_phone)
-
-
 OrchestratorDep = Annotated[CallOrchestrator, Depends(get_orchestrator)]
-EndOfCallHandlerDep = Annotated[EndOfCallHandler, Depends(get_end_of_call_handler)]

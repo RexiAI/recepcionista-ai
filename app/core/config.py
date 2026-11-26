@@ -19,12 +19,6 @@ class Settings(BaseSettings):
     # Unset means unauthenticated webhooks are refused outright (fail closed).
     webhook_secret: str | None = None
 
-    # The owner's mobile; empty means no usable recipient, surfaced as an SMS error.
-    owner_phone: str = ""
-
-    slot_length_minutes: int = 60
-    booking_horizon_days: int = 7
-    calendar_timezone: str = "America/New_York"
     database_url: str = "sqlite:///./receptionist.db"
 
 

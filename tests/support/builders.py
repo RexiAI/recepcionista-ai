@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from app.core.tenant_config import TenantConfig
 from app.domain.call_log import CallLogEntry
 from app.domain.caller import CallerDetails
 from app.domain.enums import CallOutcome, Language, Urgency
@@ -43,6 +44,7 @@ def make_event(**overrides: Any) -> EndOfCallEvent:
         "detected_languages": (Language.EN, Language.ES),
         "outcome": CallOutcome.BOOKED,
         "ended_at": ENDED_AT,
+        "called_number": "+13055550120",
         "cost_minor_units": 34,
     }
     return EndOfCallEvent(**{**values, **overrides})
@@ -74,3 +76,59 @@ def make_entry(**overrides: Any) -> CallLogEntry:
         "backend_outcome": None,
     }
     return CallLogEntry(**{**values, **overrides})
+
+
+def make_tenant_data(**overrides: Any) -> dict[str, Any]:
+    """A valid raw tenant mapping (ai_voice); override top-level keys."""
+    data: dict[str, Any] = {
+        "tenant_id": "acme",
+        "display_name": "Acme Plumbing",
+        "timezone": "America/New_York",
+        "locale": "en-US",
+        "country": "US",
+        "contact_mode": "ai_voice",
+        "owner_phone": "+13055550110",
+        "calendar": {"provider": "in_memory"},
+        "whatsapp": {"provider": "in_memory", "phone_number_id": "1001", "templates": {}},
+        "voice": {"provider": "in_memory", "phone_number": "+13055550120"},
+        "staff": [{"name": "Pat", "provider_id": "p1"}],
+        "slots": {
+            "max_options": 3,
+            "slot_length_minutes": 60,
+            "booking_horizon_days": 7,
+            "display_format": "%H:%M",
+        },
+        "plan": {
+            "id": "us_premium_600",
+            "voice_minutes_per_month": 600,
+            "whatsapp_followups_per_month": 600,
+        },
+    }
+    data.update(overrides)
+    return {key: value for key, value in data.items() if value is not None}
+
+
+def make_tenant(**overrides: Any) -> TenantConfig:
+    return TenantConfig.model_validate(make_tenant_data(**overrides))
+
+
+ES_OWNER_PHONE = "+34612345678"
+
+
+def es_followup(**overrides: Any) -> dict[str, Any]:
+    """Overrides for a Spanish whatsapp_followup tenant (no voice)."""
+    values: dict[str, Any] = {
+        "country": "ES",
+        "locale": "es-ES",
+        "timezone": "Europe/Madrid",
+        "owner_phone": ES_OWNER_PHONE,
+        "contact_mode": "whatsapp_followup",
+        "voice": None,
+        "plan": {
+            "id": "es_whatsapp_30",
+            "voice_minutes_per_month": 0,
+            "whatsapp_followups_per_month": 30,
+        },
+    }
+    values.update(overrides)
+    return values

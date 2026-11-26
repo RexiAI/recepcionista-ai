@@ -33,7 +33,7 @@ class BusyPeriod:
 class EndOfCallEvent:
     """A vendor-neutral end-of-call report.
 
-    Both vendor adapters normalize into this shape, so the end-of-call handler
+    Every voice adapter normalizes into this shape, so the end-of-call handler
     and every other consumer stay vendor-agnostic (10-tasks.md task 4).
     """
 
@@ -42,4 +42,5 @@ class EndOfCallEvent:
     detected_languages: tuple[Language, ...]
     outcome: CallOutcome
     ended_at: datetime
+    called_number: str
     cost_minor_units: int | None = None

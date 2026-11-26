@@ -1,13 +1,13 @@
 """The ports: every vendor boundary the business logic is allowed to see.
 
-Services and domain code depend on these protocols only. Adapters (Retell, Vapi,
+Services and domain code depend on these protocols only. Adapters (voice platforms,
 the in-memory calendar and SMS fakes, a future Twilio or Google Calendar client)
 implement them; no vendor SDK type crosses a port.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any, Protocol
 
@@ -15,12 +15,14 @@ from app.domain.call_log import CallLogEntry
 from app.domain.caller import CallerDetails
 from app.domain.errors import CalendarError, SmsError, VoiceParseError
 from app.domain.events import EndOfCallEvent, Slot
+from app.domain.messaging import Button, ListRow, MessagingError
 from app.domain.outcomes import CallResult
 from app.domain.result import Err, Ok
 
 CalendarSlotsResult = Ok[list[Slot]] | Err[CalendarError]
 CalendarBookResult = Ok[str] | Err[CalendarError]
 SmsResult = Ok[None] | Err[SmsError]
+MessagingResult = Ok[None] | Err[MessagingError]
 EndOfCallResult = Ok[EndOfCallEvent] | Err[VoiceParseError]
 
 
@@ -44,6 +46,20 @@ class SmsGateway(Protocol):
     """The SMS channel the owner is notified on."""
 
     def send(self, to: str, body: str) -> SmsResult: ...
+
+
+class MessagingGateway(Protocol):
+    """The WhatsApp-style channel a tenant talks to its customers on."""
+
+    def send_text(self, to: str, body: str) -> MessagingResult: ...
+
+    def send_buttons(self, to: str, body: str, buttons: Sequence[Button]) -> MessagingResult: ...
+
+    def send_list(self, to: str, body: str, rows: Sequence[ListRow]) -> MessagingResult: ...
+
+    def send_template(
+        self, to: str, template_name: str, params: Mapping[str, str]
+    ) -> MessagingResult: ...
 
 
 class CallLogStore(Protocol):

@@ -65,3 +65,7 @@ class DomainValidationError(ValueError):
         super().__init__(f"{field}: {reason}")
         self.field = field
         self.reason = reason
+
+
+class TenantConfigError(Exception):
+    """Tenant configuration that cannot be used; raised at startup so the app never serves."""

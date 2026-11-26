@@ -1,0 +1,46 @@
+# Example tenant file — documents every key. Never loaded as a tenant (see app/core/tenant_loader.py).
+# Copy to config/tenants/<tenant_id>.yml (gitignored) and fill in real values.
+# All numbers/ids here are placeholders. Secrets are never written here: reference an env var NAME
+# in a key ending in `_env` (e.g. api_key_env: CALENDAR_API_KEY_ACME).
+
+tenant_id: example            # must equal the file name without .yml
+display_name: Example Plumbing  # human-readable business name
+timezone: America/New_York    # IANA timezone, used for slots and booking
+locale: en-US                 # BCP-47 tag, e.g. es-ES
+country: US                   # ISO-3166-1 alpha-2, e.g. ES
+contact_mode: ai_voice        # ai_voice | whatsapp_followup
+owner_phone: "+13055550190"   # E.164; receives owner summaries
+
+calendar:
+  provider: in_memory         # only in_memory is implemented today
+  # api_key_env: CALENDAR_API_KEY_EXAMPLE   # optional: NAME of the env var holding the key
+
+whatsapp:                     # required for every tenant
+  provider: in_memory
+  phone_number_id: "999999999999999"   # non-empty string; unique across tenants
+  templates:                  # template name -> provider template id
+    missed_call: missed_call_v1
+  # access_token_env: WHATSAPP_TOKEN_EXAMPLE   # optional env var NAME
+
+voice:                        # required when contact_mode is ai_voice
+  provider: in_memory
+  phone_number: "+13055550191"   # E.164; unique across tenants (voice + telephony)
+  # api_key_env: VOICE_API_KEY_EXAMPLE         # optional env var NAME
+
+telephony:                    # optional
+  phone_number: "+13055550192"   # missed-call routing key for whatsapp_followup tenants
+
+staff:                        # list of {name, provider_id}
+  - name: Pat Rivera
+    provider_id: staff-1
+
+slots:
+  max_options: 3              # integer >= 1
+  slot_length_minutes: 60     # integer >= 1
+  booking_horizon_days: 7     # integer >= 1
+  display_format: "%a %d %b %H:%M"   # string; semantics owned by a later spec
+
+plan:                         # required
+  id: us_premium_600          # es_whatsapp_30 | es_whatsapp_voice_60 | us_premium_600
+  voice_minutes_per_month: 600        # integer >= 0; must be > 0 when contact_mode is ai_voice
+  whatsapp_followups_per_month: 600   # integer >= 0

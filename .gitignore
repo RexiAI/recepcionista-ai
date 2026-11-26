@@ -20,3 +20,8 @@ build/
 
 # SQLite databases created by the demo
 *.db
+
+# Real tenant files hold per-customer numbers/ids (spec 003); only the placeholders are committed.
+config/tenants/*.yml
+!config/tenants/example.yml
+!config/tenants/default.yml

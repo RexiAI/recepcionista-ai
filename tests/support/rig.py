@@ -5,9 +5,9 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -17,12 +17,14 @@ from fastapi.testclient import TestClient
 
 from app.adapters.calendar.in_memory import InMemoryCalendarGateway
 from app.adapters.sms.in_memory import InMemorySmsGateway
-from app.adapters.voice.retell import RetellVoicePlatform
-from app.adapters.voice.vapi import VapiVoicePlatform
 from app.core.config import Settings
-from app.core.container import Container
+from app.core.container import build_container
+from app.core.tenant_config import TenantConfig
+from app.core.tenant_factories import default_factories
+from app.core.tenants import TenantContainer, TenantRegistry, build_tenant_container
 from app.main import create_app
 from app.repositories.call_sessions import InMemoryCallSessionStore
+from tests.support.builders import make_tenant
 
 TZ = ZoneInfo("America/New_York")
 OWNER_PHONE = "+13055550199"
@@ -55,6 +57,12 @@ def post_signed(client: TestClient, path: str, payload: dict[str, Any], secret: 
     return client.post(path, content=body, headers=headers)
 
 
+def _calendar_override(
+    tenant: TenantContainer, calendar: InMemoryCalendarGateway
+) -> dict[str, Any]:
+    return {"calendar": calendar} if tenant.config.tenant_id == "default" else {}
+
+
 @contextmanager
 def running_app(
     tmp_path: Path,
@@ -62,6 +70,7 @@ def running_app(
     database_url: str | None = None,
     webhook_secret: str | None = TEST_SECRET,
     owner_phone: str = OWNER_PHONE,
+    tenants: Mapping[str, TenantConfig] | None = None,
     calendar: InMemoryCalendarGateway | None = None,
     sms: InMemorySmsGateway | None = None,
     now: datetime | None = None,
@@ -70,18 +79,22 @@ def running_app(
     settings = Settings(
         _env_file=None,
         database_url=database_url or f"sqlite:///{tmp_path / 'app.db'}",
-        owner_phone=owner_phone,
         webhook_secret=webhook_secret,
     )
+    configs = tenants or {"default": make_tenant(tenant_id="default", owner_phone=owner_phone)}
     calendar_gateway = calendar or InMemoryCalendarGateway(
         slot_length=timedelta(hours=1), timezone=TZ
     )
     sms_gateway = sms or InMemorySmsGateway()
+    factories = default_factories()
+    containers = [build_tenant_container(c, factories) for c in configs.values()]
+    containers = [
+        replace(c, sms=sms_gateway, **_calendar_override(c, calendar_gateway)) for c in containers
+    ]
+    container = replace(build_container(settings, configs), tenants=TenantRegistry(containers))
     sessions = InMemoryCallSessionStore()
-    container = Container(
-        voices={"retell": RetellVoicePlatform(), "vapi": VapiVoicePlatform()},
-        calendar=calendar_gateway,
-        sms=sms_gateway,
+    container = replace(
+        container,
         sessions=sessions,
         clock=lambda: now or datetime.now(tz=timezone.utc),
     )
