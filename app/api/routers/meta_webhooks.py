@@ -4,18 +4,18 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 from hmac import compare_digest
 from typing import Any
 
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import PlainTextResponse, Response
 
-from app.adapters.messaging.meta_inbound import phone_number_ids, replies
-from app.api.deps import ContainerDep, SettingsDep, WhatsappStoreDep
+from app.adapters.messaging.meta_inbound import inbound_events, phone_number_ids
+from app.api.deps import ContainerDep, ConversationStoreDep, SettingsDep, WhatsappStoreDep
 from app.api.errors import ApiError
-from app.core.tenants import TenantContainer
+from app.core.config import Settings
 from app.core.webhook_signatures import valid_meta_signature
+from app.services.whatsapp_conversation import InboundConversationService
 from app.services.whatsapp_inbound import InboundReplyRouter
 
 log = logging.getLogger(__name__)
@@ -39,11 +39,13 @@ def verify(
     return PlainTextResponse(challenge)
 
 
-def _app_secret(tenant: TenantContainer) -> str:
-    secret = os.environ.get(tenant.config.whatsapp.app_secret_env or "")
+def _require_signature(raw: bytes, request: Request, settings: Settings) -> None:
+    """Fail closed: 503 without the platform secret, 401 unless the raw body is signed with it."""
+    secret = settings.meta_app_secret
     if not secret:
-        raise ApiError(503, "META_NOT_CONFIGURED", "tenant app secret is not configured")
-    return secret
+        raise ApiError(503, "META_NOT_CONFIGURED", "meta app secret is not configured")
+    if not valid_meta_signature(raw, secret, request.headers.get("x-hub-signature-256")):
+        raise ApiError(401, "INVALID_SIGNATURE", "invalid signature")
 
 
 def _payload(raw: bytes) -> dict[str, Any]:
@@ -57,19 +59,24 @@ def _payload(raw: bytes) -> dict[str, Any]:
 
 
 @router.post("")
-async def receive(request: Request, container: ContainerDep, store: WhatsappStoreDep) -> Response:
-    """Verify the tenant's signature, then route each interactive reply."""
+async def receive(
+    request: Request,
+    settings: SettingsDep,
+    container: ContainerDep,
+    store: WhatsappStoreDep,
+    conversations: ConversationStoreDep,
+) -> Response:
+    """Verify the signature over the raw body, then dispatch each message to its tenant."""
     raw = await request.body()
+    _require_signature(raw, request, settings)
     payload = _payload(raw)
+    flow = InboundReplyRouter(store, container.clock)
+    service = InboundConversationService(store, conversations, container.clock, flow)
     for ident in phone_number_ids(payload):
         tenant = container.tenants.by_whatsapp_phone_number_id(ident)
         if tenant is None:
             log.warning("unknown whatsapp phone_number_id: %s", ident)
             continue
-        signature = request.headers.get("x-hub-signature-256")
-        if not valid_meta_signature(raw, _app_secret(tenant), signature):
-            raise ApiError(403, "INVALID_SIGNATURE", "invalid signature")
-        router_ = InboundReplyRouter(store, container.clock)
-        for reply in replies(payload, ident):
-            router_.handle(tenant, reply)
+        for event in inbound_events(payload, ident):
+            service.handle(tenant, event)
     return Response(status_code=200)
