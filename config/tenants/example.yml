@@ -27,23 +27,33 @@ calendar:
   #   Calendly Free allows one event type, so multi-staff tenants need a paid Calendly plan.
 
 whatsapp:                     # required for every tenant
-  provider: in_memory
+  provider: in_memory         # in_memory | meta_cloud
   phone_number_id: "999999999999999"   # non-empty string; unique across tenants
-  templates:                  # template name -> provider template id
+  templates:                  # template name -> provider template name
     missed_call: missed_call_v1
-  # access_token_env: WHATSAPP_TOKEN_EXAMPLE   # optional env var NAME
+    # missed_call_followup: missed_call_v1   # required for meta_cloud; approved Meta template with a quick-reply button
+  # access_token_env: WHATSAPP_TOKEN_EXAMPLE   # NAME of the env var holding the Meta access token; required for meta_cloud
+  # app_secret_env: WHATSAPP_APP_SECRET_EXAMPLE # NAME of the env var holding the Meta app secret (webhook signature); required for meta_cloud
+  #
+  # Global (not per-tenant) env settings for the webhooks: RECEPTIONIST_TWILIO_AUTH_TOKEN,
+  # RECEPTIONIST_META_VERIFY_TOKEN, RECEPTIONIST_PUBLIC_BASE_URL. Unset => that webhook answers 503.
 
 voice:                        # required when contact_mode is ai_voice
   provider: in_memory
   phone_number: "+13055550191"   # E.164; unique across tenants (voice + telephony)
   # api_key_env: VOICE_API_KEY_EXAMPLE         # optional env var NAME
 
-telephony:                    # optional
-  phone_number: "+13055550192"   # missed-call routing key for whatsapp_followup tenants
+telephony:                    # optional; required for contact_mode whatsapp_followup
+  phone_number: "+13055550192"   # E.164 number Twilio forwards; unique across tenants (voice + telephony)
+
+business:                     # optional
+  # address: "123 Main St, Miami FL"   # non-empty; shown in the booking confirmation (default: display_name)
+  # currency: USD                       # ISO 4217; required when any staff has price_minor_units
 
 staff:                        # list of {name, provider_id, event_type_id}
   - name: Pat Rivera
     provider_id: staff-1
+    # price_minor_units: 4500   # optional integer >= 0, smallest currency unit (4500 USD = 45.00); needs business.currency
     # event_type_id: "12345"    # required for calcom (digits) / calendly (event type URI)
 
 slots:
