@@ -8,18 +8,13 @@ from pathlib import Path
 import pytest
 
 from tests.support.whatsapp import (
-    APP_SECRET,
     meta_payload,
     post_meta,
+    slot,
     wa_app,
 )
 
 PATH = "/v1/webhooks/meta"
-
-
-@pytest.fixture(autouse=True)
-def _secret(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("WA_APP_SECRET", APP_SECRET)
 
 
 def test_ac_005_01_verification_challenge(tmp_path: Path) -> None:
@@ -57,7 +52,7 @@ def test_ac_005_04_invalid_signature(tmp_path: Path) -> None:
     with wa_app(tmp_path) as rig:
         response = post_meta(rig.client, meta_payload(), sig="sha256=deadbeef")
 
-    assert response.status_code == 403
+    assert response.status_code == 401
     assert rig.wa.messaging.messages == []
 
 
@@ -65,7 +60,7 @@ def test_ac_005_04b_missing_signature(tmp_path: Path) -> None:
     with wa_app(tmp_path) as rig:
         response = rig.client.post(PATH, json=meta_payload())
 
-    assert response.status_code == 403
+    assert response.status_code == 401
 
 
 def test_ac_005_05_unknown_phone_number_id(
@@ -92,10 +87,14 @@ def test_ac_005_06_duplicate_delivery(tmp_path: Path) -> None:
 
 def test_ac_005_07_plain_text_ignored(tmp_path: Path) -> None:
     with wa_app(tmp_path) as rig:
+        rig.wa.calendar.slots = [slot(2, 10)]
         response = post_meta(rig.client, meta_payload(kind="text"))
 
     assert response.status_code == 200
-    assert rig.wa.messaging.messages == []
+    (sent,) = rig.wa.messaging.messages
+    assert sent.kind == "buttons"
+    assert [b.title for b in sent.buttons] == ["Cita", "Reserva", "Otro"]
+    assert rig.wa.calendar.booked == []
 
 
 def test_ac_005_08_template_quick_reply_routes_to_slot_offer(tmp_path: Path) -> None:

@@ -15,6 +15,7 @@ from app.core.container import Container
 from app.core.db import engine_for
 from app.core.tenants import TenantContainer
 from app.domain.ports import CallLogStore
+from app.repositories.conversation_store import ConversationStore
 from app.repositories.sqlite_call_log import SqliteCallLogStore
 from app.repositories.whatsapp_store import WhatsappStore
 from app.services.booking_service import BookingService
@@ -51,6 +52,15 @@ def get_whatsapp_store(settings: SettingsDep) -> Iterator[WhatsappStore]:
 
 
 WhatsappStoreDep = Annotated[WhatsappStore, Depends(get_whatsapp_store)]
+
+
+def get_conversation_store(settings: SettingsDep) -> Iterator[ConversationStore]:
+    """One database session per request for the inbound conversation state and message log."""
+    with Session(engine_for(settings.database_url)) as session:
+        yield ConversationStore(session)
+
+
+ConversationStoreDep = Annotated[ConversationStore, Depends(get_conversation_store)]
 
 
 DEFAULT_TENANT_ID = "default"

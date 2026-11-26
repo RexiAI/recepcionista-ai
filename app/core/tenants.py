@@ -59,6 +59,9 @@ class TenantRegistry:
     ) -> TenantRegistry:
         return cls(build_tenant_container(c, factories) for c in configs.values())
 
+    def all(self) -> list[TenantContainer]:
+        return list(self._by_id.values())
+
     def by_tenant_id(self, tenant_id: str) -> TenantContainer | None:
         return self._by_id.get(tenant_id)
 

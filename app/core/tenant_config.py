@@ -75,7 +75,19 @@ class WhatsappSettings(_Strict):
     phone_number_id: NonEmpty
     templates: dict[str, str] = Field(default_factory=dict)
     access_token_env: EnvName | None = None
-    app_secret_env: EnvName | None = None
+
+
+HandoffTransport = Literal["coexistence_app", "web_inbox"]
+DEFAULT_QUIET_HOURS = 24
+
+
+class HandoffSettings(_Strict):
+    """What happens after the customer picks "Otro": silence window, owner channel, inbox access."""
+
+    quiet_hours: PositiveInt = DEFAULT_QUIET_HOURS
+    transport: HandoffTransport = "web_inbox"
+    # SHA-256 hex of the opaque inbox token; the token itself is never stored.
+    inbox_token_sha256: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")] | None = None
 
 
 class VoiceSettings(_Strict):
@@ -139,6 +151,7 @@ class TenantConfig(_Strict):
     voice: VoiceSettings | None = None
     telephony: TelephonySettings | None = None
     business: BusinessSettings | None = None
+    handoff: HandoffSettings = Field(default_factory=HandoffSettings)
     staff: tuple[StaffMember, ...]
     slots: SlotSettings
     owner_phone: Phone
@@ -214,9 +227,8 @@ class TenantConfig(_Strict):
         wa = self.whatsapp
         if wa.provider != "meta_cloud":
             return
-        for field_name in ("access_token_env", "app_secret_env"):
-            if getattr(wa, field_name) is None:
-                yield ("whatsapp", field_name), "required for meta_cloud", None
+        if wa.access_token_env is None:
+            yield ("whatsapp", "access_token_env"), "required for meta_cloud", None
         if not wa.templates.get(FOLLOWUP_TEMPLATE):
             yield ("whatsapp", "templates", FOLLOWUP_TEMPLATE), "required for meta_cloud", None
 

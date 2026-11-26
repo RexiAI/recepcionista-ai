@@ -52,3 +52,42 @@ class SlotTokenRow(SQLModel, table=True):
     staff_id: str
     start_iso: str
     booked: bool = Field(default=False)
+
+
+class ConversationRow(SQLModel, table=True):
+    """Where one customer is in the inbound menu / handoff flow (spec 007)."""
+
+    __tablename__ = "whatsapp_conversation"
+    __table_args__ = (UniqueConstraint("tenant_id", "phone"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    tenant_id: str = Field(index=True)
+    phone: str
+    state: str
+    handed_off_at: str | None = None
+    last_activity_at: str | None = None
+
+
+class MessageLogRow(SQLModel, table=True):
+    """Customer text, owner echoes and inbox replies; purged after the retention window."""
+
+    __tablename__ = "whatsapp_message_log"
+
+    id: int | None = Field(default=None, primary_key=True)
+    tenant_id: str = Field(index=True)
+    phone: str
+    direction: str
+    text: str
+    timestamp: str = Field(index=True)
+    wamid: str = ""
+
+
+class OnboardingRow(SQLModel, table=True):
+    """The latest coexistence onboarding result of a tenant."""
+
+    __tablename__ = "whatsapp_onboarding"
+
+    tenant_id: str = Field(primary_key=True)
+    success: bool
+    error_code: str | None = None
+    recorded_at: str
