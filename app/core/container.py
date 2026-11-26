@@ -1,51 +1,47 @@
 """App-scoped adapters: built once per app, injected where needed.
 
 Held on ``app.state`` rather than in module-level globals, so a test can build an
-app with different fakes and nothing leaks between them.
+app with different fakes and nothing leaks between them. Per-tenant adapters live
+in the ``TenantRegistry``; only what is shared by every tenant lives here.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
+from datetime import datetime, timezone
 
-from app.adapters.calendar.in_memory import InMemoryCalendarGateway
-from app.adapters.sms.in_memory import InMemorySmsGateway
-from app.adapters.voice.retell import RetellVoicePlatform
-from app.adapters.voice.vapi import VapiVoicePlatform
+from app.adapters.voice.in_memory import InMemoryVoicePlatform
 from app.core.config import Settings
-from app.domain.ports import CalendarGateway, CallSessionStore, SmsGateway, VoicePlatform
+from app.core.tenant_config import TenantConfig
+from app.core.tenant_factories import default_factories
+from app.core.tenant_loader import load_tenants
+from app.core.tenants import TenantRegistry
+from app.domain.ports import CallSessionStore, VoicePlatform
 from app.repositories.call_sessions import InMemoryCallSessionStore
 
 
 @dataclass(frozen=True)
 class Container:
-    """The vendor adapters one app instance runs against."""
+    """What one app instance runs against."""
 
     voices: Mapping[str, VoicePlatform]
-    calendar: CalendarGateway
-    sms: SmsGateway
+    tenants: TenantRegistry
     sessions: CallSessionStore
     clock: Callable[[], datetime]
 
 
-def build_container(settings: Settings) -> Container:
-    """Wire the default (credential-free) adapters.
+def build_container(
+    settings: Settings, tenants: Mapping[str, TenantConfig] | None = None
+) -> Container:
+    """Load tenants (unless given) and wire the default, credential-free adapters.
 
-    Retell is the concrete voice vendor; Vapi is a documented stub that
-    normalizes payloads but carries no live traffic (human-gate resolution 1).
-    The calendar and SMS in-memory adapters stand in for Google Calendar and
-    Twilio until those credentials exist.
+    A ``TenantConfigError`` here stops the app from starting.
     """
+    configs = tenants if tenants is not None else load_tenants()
     return Container(
-        voices={"retell": RetellVoicePlatform(), "vapi": VapiVoicePlatform()},
-        calendar=InMemoryCalendarGateway(
-            slot_length=timedelta(minutes=settings.slot_length_minutes),
-            timezone=ZoneInfo(settings.calendar_timezone),
-        ),
-        sms=InMemorySmsGateway(),
+        voices={"in_memory": InMemoryVoicePlatform()},
+        tenants=TenantRegistry.from_configs(configs, default_factories()),
         sessions=InMemoryCallSessionStore(),
         clock=lambda: datetime.now(tz=timezone.utc),
     )
