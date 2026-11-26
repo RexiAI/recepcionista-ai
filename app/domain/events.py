@@ -15,6 +15,7 @@ class Slot:
 
     start: datetime
     end: datetime
+    staff_id: str | None = None
 
     def __post_init__(self) -> None:
         if self.end <= self.start:

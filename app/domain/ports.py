@@ -37,7 +37,9 @@ class VoicePlatform(Protocol):
 class CalendarGateway(Protocol):
     """The calendar the booking service books into."""
 
-    def list_free_slots(self, start: datetime, end: datetime) -> CalendarSlotsResult: ...
+    def list_free_slots(
+        self, start: datetime, end: datetime, staff_id: str | None = None
+    ) -> CalendarSlotsResult: ...
 
     def book(self, slot: Slot, details: CallerDetails) -> CalendarBookResult: ...
 

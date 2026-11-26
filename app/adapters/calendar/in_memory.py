@@ -41,7 +41,10 @@ class InMemoryCalendarGateway:
         """Mark a window as already taken."""
         self._busy.append(period)
 
-    def list_free_slots(self, start: datetime, end: datetime) -> CalendarSlotsResult:
+    def list_free_slots(
+        self, start: datetime, end: datetime, staff_id: str | None = None
+    ) -> CalendarSlotsResult:
+        """Free slots in the range; ``staff_id`` is accepted and ignored (one calendar)."""
         if not self._available:
             return Err(CalendarError(CalendarErrorKind.UNAVAILABLE, "calendar unavailable"))
         if end < start:
