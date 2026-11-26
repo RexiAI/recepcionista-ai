@@ -33,10 +33,22 @@ whatsapp:                     # required for every tenant
     missed_call: missed_call_v1
     # missed_call_followup: missed_call_v1   # required for meta_cloud; approved Meta template with a quick-reply button
   # access_token_env: WHATSAPP_TOKEN_EXAMPLE   # NAME of the env var holding the Meta access token; required for meta_cloud
-  # app_secret_env: WHATSAPP_APP_SECRET_EXAMPLE # NAME of the env var holding the Meta app secret (webhook signature); required for meta_cloud
   #
   # Global (not per-tenant) env settings for the webhooks: RECEPTIONIST_TWILIO_AUTH_TOKEN,
   # RECEPTIONIST_META_VERIFY_TOKEN, RECEPTIONIST_PUBLIC_BASE_URL. Unset => that webhook answers 503.
+  # The Meta webhook signature secret is the platform env var RECEPTIONIST_META_APP_SECRET
+  # (one for all tenants, never per tenant). Unset or empty => POST /v1/webhooks/meta answers 503.
+
+handoff:                      # optional; what happens after the customer picks "Otro"
+  quiet_hours: 24             # integer >= 1; the bot stays silent this long after the last owner/customer activity
+  transport: web_inbox        # web_inbox | coexistence_app (coexistence falls back to web_inbox unless onboarding succeeded)
+  # inbox_token_sha256: "<sha256 hex of the secret inbox link token>"   # enables /v1/inbox/<token>; generate the token with
+  #   `python -c "import secrets; print(secrets.token_urlsafe(24))"` and store only its hash:
+  #   `printf %s TOKEN | sha256sum`. Rotate the link by replacing the hash.
+  #
+  # Inbox message log (customer text, owner echoes, inbox replies) is personal data: entries are deleted after
+  # RECEPTIONIST_MESSAGE_LOG_RETENTION_DAYS days (platform env var, integer 1-365, default 90), at startup and every 24 h.
+  # The log only feeds the inbox view; conversation state is not affected by the purge.
 
 voice:                        # required when contact_mode is ai_voice
   provider: in_memory

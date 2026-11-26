@@ -25,7 +25,6 @@ def meta_data(**overrides: Any) -> dict[str, Any]:
         "provider": "meta_cloud",
         "phone_number_id": "111",
         "access_token_env": "WA_TOKEN",
-        "app_secret_env": "WA_APP_SECRET",
         "templates": {"missed_call_followup": "missed_call_v1"},
     }
     return data
@@ -56,12 +55,9 @@ def test_ac_001_01_meta_cloud_tenant_loads(tmp_path: Path) -> None:
 
 
 def test_ac_001_02_meta_cloud_without_app_secret_env(tmp_path: Path) -> None:
-    data = meta_data()
-    del data["whatsapp"]["app_secret_env"]
+    tenants = load(tmp_path, meta_data())
 
-    message = message_of(tmp_path, data)
-
-    assert "t1.yml" in message and "whatsapp.app_secret_env" in message
+    assert tenants["t1"].whatsapp.provider == "meta_cloud"
 
 
 def test_ac_001_03_meta_cloud_without_template(tmp_path: Path) -> None:
@@ -91,7 +87,7 @@ def test_ac_001_06_example_documents_new_keys() -> None:
         "telephony:",
         "phone_number:",
         "access_token_env",
-        "app_secret_env",
+        "RECEPTIONIST_META_APP_SECRET",
         "missed_call_followup",
         "price_minor_units",
         "currency",

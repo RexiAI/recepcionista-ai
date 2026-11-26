@@ -6,7 +6,7 @@ import base64
 import hashlib
 import hmac
 import json
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
@@ -30,6 +30,7 @@ from app.domain.events import Slot
 from app.domain.ports import CalendarBookResult, CalendarSlotsResult
 from app.domain.result import Err, Ok
 from app.main import create_app
+from app.repositories.conversation_store import ConversationStore
 from app.repositories.whatsapp_store import WhatsappStore
 from tests.support.builders import es_followup, make_tenant_data
 from tests.support.db import make_engine
@@ -62,7 +63,6 @@ def wa_data(**overrides: Any) -> dict[str, Any]:
         "whatsapp": {
             "provider": "in_memory",
             "phone_number_id": PHONE_NUMBER_ID,
-            "app_secret_env": "WA_APP_SECRET",
             "templates": {"missed_call_followup": "missed_call_v1"},
         },
         "staff": [
@@ -122,6 +122,7 @@ class WaRig:
     messaging: InMemoryMessagingGateway
     sms: InMemorySmsGateway
     store: WhatsappStore
+    conversations: ConversationStore
     now: datetime = NOW
     clock: Callable[[], datetime] = field(init=False)
 
@@ -145,7 +146,7 @@ class WaRig:
         return self.tenant
 
 
-def build_rig(store: WhatsappStore, **overrides: Any) -> WaRig:
+def build_rig(session: Session, **overrides: Any) -> WaRig:
     config = TenantConfig.model_validate(wa_data(**overrides))
     calendar = FakeCalendar()
     messaging = InMemoryMessagingGateway()
@@ -153,14 +154,15 @@ def build_rig(store: WhatsappStore, **overrides: Any) -> WaRig:
     tenant = TenantContainer(
         config=config, calendar=calendar, messaging=messaging, sms=sms, voice=None
     )
-    return WaRig(tenant, calendar, messaging, sms, store)
+    stores = (WhatsappStore(session), ConversationStore(session))
+    return WaRig(tenant, calendar, messaging, sms, *stores)
 
 
 @contextmanager
 def wa_rig(tmp_path: Path, **overrides: Any) -> Iterator[WaRig]:
     engine = make_engine(f"sqlite:///{tmp_path / 'wa.db'}")
     with Session(engine) as session:
-        yield build_rig(WhatsappStore(session), **overrides)
+        yield build_rig(session, **overrides)
     engine.dispose()
 
 
@@ -181,6 +183,7 @@ def meta_signature(body: bytes, secret: str) -> str:
 class HttpRig:
     client: TestClient
     wa: WaRig
+    others: list[WaRig] = field(default_factory=list)
 
 
 @contextmanager
@@ -189,7 +192,9 @@ def wa_app(
     *,
     twilio_token: str | None = TWILIO_TOKEN,
     verify_token: str | None = VERIFY_TOKEN,
+    app_secret: str | None = APP_SECRET,
     base_url: str | None = BASE_URL,
+    extra_tenants: Sequence[dict[str, Any]] = (),
     **overrides: Any,
 ) -> Iterator[HttpRig]:
     settings = Settings(
@@ -198,24 +203,26 @@ def wa_app(
         webhook_secret="s",
         twilio_auth_token=twilio_token,
         meta_verify_token=verify_token,
+        meta_app_secret=app_secret,
         public_base_url=base_url,
     )
     engine = make_engine(settings.database_url)
     with Session(engine) as session:
-        yield from _serve(settings, build_rig(WhatsappStore(session), **overrides))
+        others = [build_rig(session, **extra) for extra in extra_tenants]
+        yield from _serve(settings, build_rig(session, **overrides), others)
     engine.dispose()
 
 
-def _serve(settings: Settings, rig: WaRig) -> Iterator[HttpRig]:
-    configs = {"t1": rig.tenant.config}
+def _serve(settings: Settings, rig: WaRig, others: list[WaRig]) -> Iterator[HttpRig]:
+    configs = {r.tenant.config.tenant_id: r.tenant.config for r in [rig, *others]}
     container = replace(
         build_container(settings, configs),
-        tenants=TenantRegistry([rig.tenant]),
+        tenants=TenantRegistry([r.tenant for r in [rig, *others]]),
         clock=lambda: rig.now,
     )
     app = create_app(settings=settings, container=container)
     with TestClient(app) as client:
-        yield HttpRig(client, rig)
+        yield HttpRig(client, rig, others)
 
 
 def post_twilio(
@@ -268,3 +275,79 @@ def post_meta(
         "x-hub-signature-256": sig if sig is not None else meta_signature(body, secret),
     }
     return client.post("/v1/webhooks/meta", content=body, headers=headers)
+
+
+def post_meta_raw(client: TestClient, body: bytes, sig: str | None) -> Any:
+    """POST ``body`` byte-for-byte with an optional signature header."""
+    headers = {"content-type": "application/json"}
+    if sig is not None:
+        headers["x-hub-signature-256"] = sig
+    return client.post("/v1/webhooks/meta", content=body, headers=headers)
+
+
+def _wrap(value: dict[str, Any], field: str = "messages") -> dict[str, Any]:
+    return {"entry": [{"changes": [{"field": field, "value": value}]}]}
+
+
+def text_payload(
+    text: str = "hola",
+    *,
+    wamid: str = "w1",
+    sender: str = "34600000001",
+    phone_number_id: str = PHONE_NUMBER_ID,
+) -> dict[str, Any]:
+    message = {"id": wamid, "from": sender, "type": "text", "text": {"body": text}}
+    return _wrap({"metadata": {"phone_number_id": phone_number_id}, "messages": [message]})
+
+
+def echo_payload(
+    text: str = "hola desde la app",
+    *,
+    wamid: str = "e1",
+    customer: str = "34600000001",
+    phone_number_id: str = PHONE_NUMBER_ID,
+) -> dict[str, Any]:
+    echo = {
+        "id": wamid,
+        "from": "34910000001",
+        "to": customer,
+        "type": "text",
+        "text": {"body": text},
+    }
+    value = {"metadata": {"phone_number_id": phone_number_id}, "message_echoes": [echo]}
+    return _wrap(value, "smb_message_echoes")
+
+
+def status_payload(phone_number_id: str = PHONE_NUMBER_ID) -> dict[str, Any]:
+    value = {
+        "metadata": {"phone_number_id": phone_number_id},
+        "statuses": [{"id": "s1", "status": "delivered", "recipient_id": "34600000001"}],
+    }
+    return _wrap(value)
+
+
+# --- inbox ----------------------------------------------------------------------
+
+TOKEN_A = "token-a-0123456789abcdef0123456789abcdef"
+TOKEN_B = "token-b-0123456789abcdef0123456789abcdef"
+
+
+def sha(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def inbox_handoff(token: str, **extra: Any) -> dict[str, Any]:
+    return {"inbox_token_sha256": sha(token), **extra}
+
+
+def hand_off(rig: WaRig, phone: str, *, hours_ago: float = 1, tenant_id: str = "t1") -> None:
+    from app.domain.conversation import Conversation, ConversationState
+
+    at = rig.now - timedelta(hours=hours_ago)
+    rig.conversations.save(Conversation(tenant_id, phone, ConversationState.HANDED_OFF, at, at))
+
+
+def csrf_for(token: str, phone: str) -> str:
+    from app.services.inbox import csrf_token
+
+    return csrf_token(sha(token), phone)
