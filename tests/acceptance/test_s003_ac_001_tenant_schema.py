@@ -84,8 +84,12 @@ def test_ac_001_12_unimplemented_calendar_provider_rejected() -> None:
     assert "calendar.provider" in failed_keys(nested("calendar.provider", "booksy"))
 
 
-def test_ac_001_13_meta_cloud_rejected_until_implemented() -> None:
-    assert "whatsapp.provider" in failed_keys(nested("whatsapp.provider", "meta_cloud"))
+def test_ac_001_13_meta_cloud_accepted_when_complete() -> None:
+    data = nested("whatsapp.provider", "meta_cloud")
+    data["whatsapp"].update(access_token_env="WA_TOKEN", app_secret_env="WA_APP_SECRET")
+    data["whatsapp"]["templates"] = {"missed_call_followup": "missed_call_v1"}
+
+    assert TenantConfig.model_validate(data).whatsapp.provider == "meta_cloud"
 
 
 def test_ac_001_14_valid_locale_and_country_accepted() -> None:

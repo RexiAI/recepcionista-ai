@@ -1,0 +1,64 @@
+"""Offer the earliest free slots of every staff member as a WhatsApp list."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import replace
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from app.core.tenant_config import StaffMember
+from app.core.tenants import TenantContainer
+from app.domain.errors import CalendarError
+from app.domain.events import Slot
+from app.domain.message_catalog import messages_for
+from app.domain.messaging import MAX_LIST_ROWS, ListRow
+from app.domain.result import Err, Ok
+from app.domain.whatsapp import SLOT_PREFIX
+from app.repositories.whatsapp_store import WhatsappStore
+from app.services.outbound import log_failed_send
+
+ROW_TITLE_LIMIT = 24
+
+
+class SlotOfferService:
+    """Lists free slots and remembers each offered row behind an opaque token."""
+
+    def __init__(self, store: WhatsappStore, clock: Callable[[], datetime]) -> None:
+        self._store = store
+        self._clock = clock
+
+    def offer(self, tenant: TenantContainer, phone: str) -> None:
+        messages = messages_for(tenant.config.locale)
+        found = self._free_slots(tenant)
+        if isinstance(found, Err):
+            log_failed_send(tenant.messaging.send_text(phone, messages.generic_error), "apology")
+            return
+        if not found.value:
+            log_failed_send(tenant.messaging.send_text(phone, messages.no_slots), "no-slots")
+            return
+        rows = [self._row(tenant, phone, staff, slot) for staff, slot in found.value]
+        log_failed_send(tenant.messaging.send_list(phone, messages.pick_slot, rows), "slot list")
+
+    def _free_slots(
+        self, tenant: TenantContainer
+    ) -> Ok[list[tuple[StaffMember, Slot]]] | Err[CalendarError]:
+        config = tenant.config
+        now = self._clock()
+        end = now + timedelta(days=config.slots.booking_horizon_days)
+        found: list[tuple[StaffMember, Slot]] = []
+        for staff in config.staff:
+            listed = tenant.calendar.list_free_slots(now, end, staff.provider_id)
+            if isinstance(listed, Err):
+                return listed
+            found.extend((staff, replace(s, staff_id=staff.provider_id)) for s in listed.value)
+        found.sort(key=lambda pair: pair[1].start)
+        limit = min(config.slots.max_options, MAX_LIST_ROWS)
+        return Ok(found[:limit])
+
+    def _row(self, tenant: TenantContainer, phone: str, staff: StaffMember, slot: Slot) -> ListRow:
+        config = tenant.config
+        token = self._store.create_token(config.tenant_id, phone, staff.provider_id, slot.start)
+        local = slot.start.astimezone(ZoneInfo(config.timezone))
+        title = local.strftime(config.slots.display_format)[:ROW_TITLE_LIMIT]
+        return ListRow(SLOT_PREFIX + token, title, staff.name)

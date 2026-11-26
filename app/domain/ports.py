@@ -60,7 +60,11 @@ class MessagingGateway(Protocol):
     def send_list(self, to: str, body: str, rows: Sequence[ListRow]) -> MessagingResult: ...
 
     def send_template(
-        self, to: str, template_name: str, params: Mapping[str, str]
+        self,
+        to: str,
+        template_name: str,
+        params: Mapping[str, str],
+        buttons: Sequence[Button] = (),
     ) -> MessagingResult: ...
 
 

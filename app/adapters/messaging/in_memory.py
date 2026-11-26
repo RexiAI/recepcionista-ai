@@ -47,10 +47,21 @@ class InMemoryMessagingGateway:
         return self._record(validate_rows(rows), SentMessage("list", to, body, rows=tuple(rows)))
 
     def send_template(
-        self, to: str, template_name: str, params: Mapping[str, str]
+        self,
+        to: str,
+        template_name: str,
+        params: Mapping[str, str],
+        buttons: Sequence[Button] = (),
     ) -> MessagingResult:
         return self._record(
-            None, SentMessage("template", to, template_name=template_name, params=dict(params))
+            validate_buttons(buttons) if buttons else None,
+            SentMessage(
+                "template",
+                to,
+                template_name=template_name,
+                params=dict(params),
+                buttons=tuple(buttons),
+            ),
         )
 
     def _record(self, error: MessagingError | None, message: SentMessage) -> MessagingResult:

@@ -19,6 +19,12 @@ class Settings(BaseSettings):
     # Unset means unauthenticated webhooks are refused outright (fail closed).
     webhook_secret: str | None = None
 
+    # Unset means the matching webhook answers 503 (fail closed), never open.
+    twilio_auth_token: str | None = None
+    meta_verify_token: str | None = None
+    # The externally visible origin Twilio signed against, e.g. https://api.example.com
+    public_base_url: str | None = None
+
     database_url: str = "sqlite:///./receptionist.db"
 
 

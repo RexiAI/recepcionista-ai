@@ -14,6 +14,7 @@ from app.adapters.calendar.calendly import CalendlyCalendarGateway
 from app.adapters.calendar.http_client import ResilientHttpClient
 from app.adapters.calendar.in_memory import InMemoryCalendarGateway
 from app.adapters.messaging.in_memory import InMemoryMessagingGateway
+from app.adapters.messaging.meta_cloud import MetaCloudMessagingGateway
 from app.adapters.sms.in_memory import InMemorySmsGateway
 from app.adapters.voice.in_memory import InMemoryVoicePlatform
 from app.core.tenant_config import TenantConfig
@@ -80,6 +81,16 @@ def _in_memory_messaging(config: TenantConfig) -> MessagingGateway:
     return InMemoryMessagingGateway()
 
 
+def _meta_cloud_messaging(config: TenantConfig) -> MessagingGateway:
+    name = config.whatsapp.access_token_env or ""
+    token = os.environ.get(name)
+    if not token:
+        raise TenantConfigError(
+            f"tenant {config.tenant_id!r}: whatsapp.access_token_env: env var {name} is unset"
+        )
+    return MetaCloudMessagingGateway(config, token)
+
+
 def _in_memory_sms(config: TenantConfig) -> SmsGateway:
     return InMemorySmsGateway(country=config.country)
 
@@ -122,6 +133,7 @@ def default_factories() -> Factories:
     factories.calendar.register("calcom", _calcom_calendar)
     factories.calendar.register("calendly", _calendly_calendar)
     factories.messaging.register("in_memory", _in_memory_messaging)
+    factories.messaging.register("meta_cloud", _meta_cloud_messaging)
     factories.voice.register("in_memory", _in_memory_voice)
     factories.sms.register("in_memory", _in_memory_sms)
     return factories

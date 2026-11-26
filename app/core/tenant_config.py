@@ -23,12 +23,13 @@ from app.domain.e164 import E164_PATTERN
 from app.domain.phones import is_valid_for_country
 
 CalendarProvider = Literal["in_memory", "calcom", "calendly"]
-MessagingProvider = Literal["in_memory"]
+MessagingProvider = Literal["in_memory", "meta_cloud"]
 VoiceProvider = Literal["in_memory"]
 CALENDAR_PROVIDERS: tuple[str, ...] = get_args(CalendarProvider)
 MESSAGING_PROVIDERS: tuple[str, ...] = get_args(MessagingProvider)
 VOICE_PROVIDERS: tuple[str, ...] = get_args(VoiceProvider)
 
+FOLLOWUP_TEMPLATE = "missed_call_followup"
 ContactMode = Literal["ai_voice", "whatsapp_followup"]
 PlanId = Literal["es_whatsapp_30", "es_whatsapp_voice_60", "us_premium_600"]
 
@@ -74,6 +75,7 @@ class WhatsappSettings(_Strict):
     phone_number_id: NonEmpty
     templates: dict[str, str] = Field(default_factory=dict)
     access_token_env: EnvName | None = None
+    app_secret_env: EnvName | None = None
 
 
 class VoiceSettings(_Strict):
@@ -90,6 +92,19 @@ class StaffMember(_Strict):
     name: NonEmpty
     provider_id: NonEmpty
     event_type_id: NonEmpty | None = None
+    price_minor_units: Annotated[int, Field(ge=0)] | None = None
+
+
+class BusinessSettings(_Strict):
+    address: NonEmpty | None = None
+    currency: Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")] | None = None
+
+    @field_validator("currency")
+    @classmethod
+    def _currency_is_iso(cls, value: str | None) -> str | None:
+        if value is not None and pycountry.currencies.get(alpha_3=value) is None:
+            raise ValueError(f"{value!r} is not an ISO-4217 currency")
+        return value
 
 
 class SlotSettings(_Strict):
@@ -123,6 +138,7 @@ class TenantConfig(_Strict):
     whatsapp: WhatsappSettings
     voice: VoiceSettings | None = None
     telephony: TelephonySettings | None = None
+    business: BusinessSettings | None = None
     staff: tuple[StaffMember, ...]
     slots: SlotSettings
     owner_phone: Phone
@@ -191,6 +207,35 @@ class TenantConfig(_Strict):
     @model_validator(mode="after")
     def _calendar_is_complete(self) -> TenantConfig:
         for key, message, value in self._calendar_problems():
+            raise _error(key, message, value)
+        return self
+
+    def _meta_cloud_problems(self) -> Iterator[tuple[tuple[str, ...], str, Any]]:
+        wa = self.whatsapp
+        if wa.provider != "meta_cloud":
+            return
+        for field_name in ("access_token_env", "app_secret_env"):
+            if getattr(wa, field_name) is None:
+                yield ("whatsapp", field_name), "required for meta_cloud", None
+        if not wa.templates.get(FOLLOWUP_TEMPLATE):
+            yield ("whatsapp", "templates", FOLLOWUP_TEMPLATE), "required for meta_cloud", None
+
+    def _routing_problems(self) -> Iterator[tuple[tuple[str, ...], str, Any]]:
+        has_number = self.telephony is not None and self.telephony.phone_number is not None
+        if self.contact_mode == "whatsapp_followup" and not has_number:
+            yield ("telephony", "phone_number"), "required for whatsapp_followup", None
+        has_price = any(m.price_minor_units is not None for m in self.staff)
+        if has_price and not (self.business and self.business.currency):
+            yield ("business", "currency"), "required when a staff price is set", None
+
+    def _whatsapp_problems(self) -> Iterator[tuple[tuple[str, ...], str, Any]]:
+        """Every way a meta_cloud block, follow-up routing, or a price is incomplete."""
+        yield from self._meta_cloud_problems()
+        yield from self._routing_problems()
+
+    @model_validator(mode="after")
+    def _whatsapp_is_complete(self) -> TenantConfig:
+        for key, message, value in self._whatsapp_problems():
             raise _error(key, message, value)
         return self
 
