@@ -36,3 +36,5 @@ reused-from: 25-verification.md §Evidence: full test suite (test-run hash 66df1
 - Add a fixed non-ASCII `@example` to the CSRF property test.
 - Add a direct cookie-cleared assertion for AC-003-07.
 - Scenario-ID numbering per spec: IDs use task numbers (AC-001..AC-007) rather than the spec number, causing namespace collisions with other specs (see standards PR #130).
+
+PR: https://github.com/RexiAI/recepcionista-ai/pull/17 (7 task commits + 1 record commit)
