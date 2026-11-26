@@ -1,3 +1,265 @@
+# 007-whatsapp-inbound-booking
+
+> Spec pipeline archive. Original source: `specs/007-whatsapp-inbound-booking/` (deleted by this script).
+> Archived: 2026-11-26
+
+## Original ask
+
+# 007 — Inbound WhatsApp: cita / reserva / otro
+
+## What
+- Customer writes to the tenant WhatsApp number (any text).
+- Bot replies with buttons: **Cita / Reserva** (same flow) and **Otro**.
+- Cita/Reserva ⇒ same slot list → Sí/No confirmation → automatic booking as spec 006
+  (reuse, do not duplicate; see `specs/assets/whatsapp-confirm-buttons.png`).
+- Otro ⇒ bot says the owner will answer, then goes **silent** for that conversation
+  (owner reads it in WhatsApp themselves). Bot resumes only after a configurable
+  quiet period or when the owner resets it — choose conservative default: silent until
+  next conversation after 24h of inactivity.
+- Works for both contact modes.
+- Webhook signature verification (Meta X-Hub-Signature-256), fail closed.
+
+## Decisions (human, 2026-11-25 "todo ok")
+- "Otro" handoff, option C: per-tenant `handoff.transport`: `coexistence_app` (owner keeps answering from the WhatsApp
+  Business app via Meta Coexistence, docs/research/whatsapp-coexistence.md) or `web_inbox` (tokenised mobile web inbox
+  where the owner reads and replies). If coexistence onboarding fails (Meta errors 3441042/3441045) ⇒ fall back to web_inbox.
+- Message echoes from the owner's app must never be processed as customer input. Owner is notified of each "Otro".
+- (round 2, "ok") Handoff texts approved: ES «El responsable te responderá en breve.» EN «The owner will reply to you shortly.»
+  All specifier assumptions approved (default web_inbox, any coexistence error ⇒ web_inbox, inbox in both modes, non-expiring link).
+- (2026-11-26, round 3) Meta webhook signature (human chose option A):
+  - One platform-wide Meta App Secret (env, e.g. `RECEPTIONIST_META_APP_SECRET`) — Meta signs `X-Hub-Signature-256`
+    with the app's secret and we are one Tech Provider app for all tenants. Signature verified on the raw body
+    BEFORE JSON parsing and BEFORE tenant lookup. Unset secret ⇒ 503, nothing processed. Bad/missing/malformed ⇒ 401.
+  - Per-tenant `whatsapp.app_secret_env` from spec 006 is removed from the tenant schema (and example.yml);
+    `access_token_env` stays per tenant.
+  - Human authorized changing merged spec-006 tests AC-005-04 and AC-005-04b (403 → 401) and any spec-006 schema test
+    that requires `app_secret_env`; scenario IDs kept, changes recorded in the PR body (docs/TESTING.md §Tests That Encode a Defect).
+  - Coder's proposed approaches for Tasks 2–8 approved: outcome return from booking/offer services; coexistence as a pure
+    error-code→transport function; message log storing customer text for the web inbox (personal data — retention must be bounded
+    and documented).
+- (2026-11-26, round 4) Human confirmed: fixture-only change in spec-003 test AC-001-13 is authorized (assertion unchanged);
+  message-log retention default 90 days (configurable 1–365) is the human's decision; owner reply after 24h window → show
+  translated Meta error in inbox (approved earlier).
+- (2026-11-26, round 5) Human authorized changing merged spec-006 test AC-005-07 (`test_ac_005_07_plain_text_ignored`):
+  idle conversation + plain text ⇒ 200 and exactly one buttons message (Cita/Reserva/Otro menu), no calendar activity.
+  Name and ID kept; recorded in PR body. AC-008-03 interpretation approved: inbox 503 when no tenant has
+  `handoff.inbox_token_sha256`, 404 for wrong/missing token otherwise.
+
+## Tasks
+
+# 007 — Inbound WhatsApp: cita / reserva / otro — Tasks
+
+Sources: `00-informal.md` (incl. Decisions 2026-11-25), spec 003 (`TenantConfig`, factories,
+WhatsApp port), spec 004 (calendar providers), spec 006 (slot list → Sí/No → booking flow,
+`meta_cloud` provider, owner notification), `docs/research/whatsapp-coexistence.md`,
+`specs/assets/whatsapp-confirm-buttons.png`.
+
+Scope note: "both contact modes" = `contact_mode` ∈ {`ai_voice`, `whatsapp_followup`} (spec 003).
+Inbound WhatsApp handling is identical for both; no branch on `contact_mode` exists in this feature.
+
+## Task 1 — Webhook signature verification (global Meta App Secret, fail closed)
+- One platform-wide Meta App Secret read from env `RECEPTIONIST_META_APP_SECRET` (round 3, option A).
+  No per-tenant secret is consulted.
+- `X-Hub-Signature-256` must equal `sha256=` + lowercase hex HMAC-SHA256 of the **raw request
+  body bytes** keyed with that secret; comparison via `hmac.compare_digest`.
+- Order in `POST /v1/webhooks/meta`: (1) secret present? (2) signature valid? (3) JSON parse
+  (4) tenant lookup by `phone_number_id`. Steps 3–4 never run when 1 or 2 fails.
+- Env var unset or empty ⇒ HTTP 503, nothing processed.
+- Missing, malformed (not `sha256=<64 hex>`), or mismatched header ⇒ HTTP 401, nothing processed.
+- Valid signature ⇒ HTTP 200 and payload dispatched.
+- `GET` verification challenge (spec 006 AC-005-01..03) is unchanged.
+
+## Task 2 — Inbound message classification (customer vs. echo vs. ignored)
+- Runs only after Task 1 has accepted the request.
+- Tenant resolved by `metadata.phone_number_id` = `whatsapp.phone_number_id` (spec 003);
+  unknown id ⇒ 200, logged, nothing sent.
+- `smb_message_echoes` entries (owner messages sent from the Business app) are never treated as
+  customer input: no bot reply, no state transition except Task 6's owner-activity rule.
+- Status updates (`statuses`) produce no reply.
+- A duplicate inbound message id (same `messages[].id` already processed) produces no second reply.
+
+## Task 3 — Menu: Cita / Reserva / Otro
+- A customer text message in a conversation in state `idle` ⇒ bot sends one interactive
+  reply-button message with exactly three buttons: `Cita`, `Reserva`, `Otro`
+  (labels localised from tenant `locale`: ES `Cita`/`Reserva`/`Otro`, EN `Appointment`/`Booking`/`Other`).
+- Conversation state becomes `awaiting_choice`.
+- Free text (not a button reply) while `awaiting_choice` ⇒ the menu is re-sent; state unchanged.
+
+## Task 4 — Cita/Reserva reuses spec 006 booking flow
+- Approved approach (round 3): the spec 006 booking/offer services return an explicit outcome
+  value (`booked` | `declined` | `no_slots` | `in_progress`, or equivalent typed union) instead of
+  only sending; the 007 conversation layer reads that outcome to move state. Spec 006 behaviour
+  and its tests are otherwise unchanged.
+- Button `Cita` or `Reserva` ⇒ invokes the spec 006 booking-flow entry point (slot list →
+  Sí/No → automatic booking via tenant calendar, spec 004). Both buttons call the same entry
+  point with identical arguments; no slot/confirmation/booking logic is defined in spec 007 code.
+- After the 006 flow ends (booked, declined, or no slots) conversation state returns to `idle`.
+
+## Task 5 — Otro ⇒ handoff and silence
+- Button `Otro` ⇒ bot sends one localised message stating the owner will answer
+  (ES "El responsable te responderá en breve." / EN "The owner will reply to you shortly.").
+- Owner is notified once per `Otro` via the owner-notification port used by spec 006, with the
+  customer number and the handoff transport.
+- Conversation state becomes `handed_off` with `handed_off_at` timestamp.
+- While `handed_off`, inbound customer messages produce no bot message of any kind.
+
+## Task 6 — Resume after quiet period or owner reset
+- Per-tenant `handoff.quiet_hours` (int, default 24, must be ≥ 1; else config validation error).
+- `last_activity_at` = latest of: customer inbound message, owner echo (Task 2), owner web-inbox reply (Task 8).
+- A customer message arriving while `handed_off` when `now - last_activity_at ≥ quiet_hours`
+  ⇒ state reset to `idle` and handled as Task 3 (menu sent). If `< quiet_hours` ⇒ silent and
+  `last_activity_at` updated.
+- Owner reset (web-inbox "Reactivar bot / Resume bot" action) ⇒ state `idle` immediately; no
+  message sent until the next customer message.
+
+## Task 7 — Handoff transport config and coexistence fallback
+- Approved approach (round 3): effective transport is a pure function
+  `(configured_transport, onboarding_result) → transport` with no I/O; recording the error is
+  done by the caller.
+- Per-tenant `handoff.transport` ∈ {`coexistence_app`, `web_inbox`}; other value ⇒ validation
+  error. Default when `handoff` omitted: `web_inbox`.
+- Coexistence onboarding result with Meta error code `3441042` or `3441045` ⇒ the tenant's
+  effective transport is `web_inbox`; the error code and timestamp are recorded.
+- Any other onboarding error ⇒ effective transport `web_inbox`, error recorded (fail safe).
+- Effective transport is what Task 5's notification reports.
+
+## Task 8 — Web inbox (tokenised, mobile-first, ES/EN)
+- Approved approach (round 3): a message log stores customer inbound text, owner echoes and
+  owner inbox replies per conversation (tenant id, customer number, direction, text, timestamp,
+  Meta message id); the inbox reads only from it. Retention: Task 10.
+- Access via URL carrying an opaque per-tenant token (≥ 128 bits random); stored only as its
+  SHA-256 hex in per-tenant `handoff.inbox_token_sha256`; compared in constant time.
+  Interpretation (round 5): no tenant has `handoff.inbox_token_sha256` ⇒ 503; otherwise a
+  missing or wrong token ⇒ 404 with no tenant data.
+- Lists the tenant's `handed_off` conversations (newest activity first) and the messages of a
+  selected conversation; only that tenant's data.
+- Owner can send a text reply; it is sent through the WhatsApp port to that customer and
+  updates `last_activity_at`. Empty reply ⇒ rejected, nothing sent.
+- Owner can trigger reset (Task 6).
+- UI: viewport meta `width=device-width`; every interactive element (links, buttons, inputs)
+  has min 44×44 CSS px target; all user-facing strings come from ES and EN locale dictionaries
+  (no literal UI strings in templates); language from tenant `locale`, switchable via `?lang=es|en`.
+- User content rendered HTML-escaped. Reply POST is protected (token in path + CSRF token in form).
+- Available regardless of effective transport (owner may also use it in coexistence mode).
+
+## Task 9 — Remove per-tenant `whatsapp.app_secret_env`; authorized changes to merged tests
+- `whatsapp.app_secret_env` removed from `TenantConfig` (`app/core/tenant_config.py`); with
+  `extra="forbid"` a tenant YAML containing it fails validation naming `whatsapp.app_secret_env`.
+- `meta_cloud` still requires `whatsapp.access_token_env` (per tenant, unchanged) and
+  `templates.missed_call_followup`.
+- `config/tenants/example.yml` no longer mentions `app_secret_env`; it documents that the
+  webhook secret is the platform env var `RECEPTIONIST_META_APP_SECRET`.
+- `app/api/routers/meta_webhooks.py` no longer reads a tenant secret.
+- Authorized changes to merged tests (round 3; scenario IDs kept verbatim; each change recorded
+  in the PR body per docs/TESTING.md §Tests That Encode a Defect):
+  1. `tests/acceptance/test_s006_ac_005_meta_webhook.py::test_ac_005_04_invalid_signature` — expected status 403 → 401.
+  2. `tests/acceptance/test_s006_ac_005_meta_webhook.py::test_ac_005_04b_missing_signature` — expected status 403 → 401.
+  3. `tests/acceptance/test_s006_ac_001_schema.py::test_ac_001_02_meta_cloud_without_app_secret_env` —
+     was "missing app_secret_env is an error"; becomes "meta_cloud without app_secret_env loads" (ID AC-001-02 kept).
+  4. `tests/acceptance/test_s006_ac_001_schema.py::test_ac_001_06_example_documents_new_keys` —
+     `"app_secret_env"` removed from expected keys; `RECEPTIONIST_META_APP_SECRET` added.
+  5. `tests/acceptance/test_s006_ac_001_schema.py` base fixture (line ~28) — `app_secret_env` key removed.
+  6. `tests/support/whatsapp.py` helper (line ~65) — `app_secret_env` key removed (helper, not an assertion).
+  7. `tests/acceptance/test_s003_ac_001_tenant_schema.py::test_ac_001_13_meta_cloud_accepted_when_complete` —
+     `app_secret_env` dropped from the fixture; assertion unchanged. See open question 3.
+  8. `tests/acceptance/test_s006_ac_005_meta_webhook.py::test_ac_005_07_plain_text_ignored` (round 5) —
+     was "plain text ignored"; becomes: idle conversation + plain text ⇒ 200 and exactly one buttons
+     message (Cita/Reserva/Otro menu), no calendar activity. Name and ID kept.
+- Webhook tests that sign payloads use the global env var instead of the tenant one.
+
+## Task 10 — Message-log retention (personal data)
+- Entries older than `RECEPTIONIST_MESSAGE_LOG_RETENTION_DAYS` days are deleted.
+  **Default 90 days** — human-approved (round 4);
+  must be an integer 1–365, otherwise startup fails with an error naming the variable.
+- Purge runs at application startup and at least once every 24 h; it deletes only entries with
+  `timestamp < now − retention`.
+- Purge removes text from the inbox view; conversation state (Tasks 3–6) is not affected.
+- Retention value and purpose are documented in `config/tenants/example.yml` or the README
+  (one place, referenced by the other).
+
+## Resolved decisions (human, round 2 "ok", see 00-informal.md)
+- Handoff texts approved: ES "El responsable te responderá en breve." / EN "The owner will reply to you shortly." (Task 5).
+- Default `handoff.transport` when omitted: `web_inbox` (Task 7) — approved.
+- Any coexistence onboarding error (not only 3441042/3441045) ⇒ `web_inbox` (Task 7) — approved.
+- Web inbox available in both transport modes (Task 8) — approved.
+- "Both contact modes" = `ai_voice` and `whatsapp_followup` (spec 003) — approved.
+
+- (round 3) Single platform Meta App Secret; per-tenant `app_secret_env` removed; authorized
+  merged-test changes listed in Task 9; approaches for Tasks 2–8 approved (outcome return,
+  pure transport function, message log with bounded retention).
+
+## Open questions
+1. ~~Web inbox token rotation/expiry~~ — RESOLVED (round 2): non-expiring link, rotatable via config change.
+2. ~~Owner reply outside Meta's 24h window~~ — RESOLVED (round 4): send attempt; on Meta rejection show a
+   translated error in the inbox; templates out of scope (AC-008-10).
+3. ~~Spec-003 test AC-001-13 fixture change~~ — RESOLVED (round 4): fixture-only change authorized, assertion unchanged.
+4. ~~Retention default~~ — RESOLVED (round 4): 90 days (configurable 1–365) is the human's decision.
+
+## Acceptance scenarios
+
+## AC-001-01 — Valid signature is accepted
+## AC-001-02 — Mismatched signature is rejected
+## AC-001-03 — Missing header is rejected
+## AC-001-04 — Malformed header is rejected
+## AC-001-05 — Unconfigured secret fails closed
+## AC-001-06 — Signature checked before tenant lookup
+## AC-001-07 — Signature checked before JSON parsing
+## AC-001-08 — One global secret serves all tenants
+## AC-001-09 — Signature over raw bytes, not re-serialised JSON
+## AC-001-10 — Empty secret fails closed
+## AC-002-01 — Unknown phone_number_id is ignored
+## AC-002-02 — Owner echo is not customer input
+## AC-002-03 — Status updates produce no reply
+## AC-002-04 — Duplicate message id produces one reply
+## AC-003-01 — Any text in idle sends the menu (ES)
+## AC-003-02 — Menu labels in English
+## AC-003-03 — Free text while awaiting choice re-sends menu
+## AC-003-04 — Same behaviour for both contact modes
+## AC-004-01 — Cita starts the 006 flow
+## AC-004-02 — Reserva starts the identical flow
+## AC-004-03 — State returns to idle after the flow ends
+## AC-004-04 — 007 state follows the 006 outcome
+## AC-005-01 — Otro sends handoff message and notifies owner
+## AC-005-02 — English handoff message
+## AC-005-03 — Silent while handed off
+## AC-006-01 — Resume at exactly quiet_hours
+## AC-006-02 — Still silent just before quiet_hours
+## AC-006-03 — Owner echo extends the silence
+## AC-006-04 — Owner reset reactivates without sending
+## AC-006-05 — Default quiet_hours is 24
+## AC-006-06 — quiet_hours 0 is rejected
+## AC-007-01 — Default transport is web_inbox
+## AC-007-02 — Invalid transport is rejected
+## AC-007-03 — Region gate falls back to web_inbox
+## AC-007-04 — Ineligible number falls back to web_inbox
+## AC-007-05 — Unknown onboarding error also falls back
+## AC-007-06 — Successful coexistence keeps coexistence_app
+## AC-007-07 — Web inbox configured ignores onboarding result
+## AC-008-01 — Valid token lists handed-off conversations
+## AC-008-02 — Invalid token reveals nothing
+## AC-008-03 — Unconfigured token fails closed
+## AC-008-04 — Owner reply is sent and extends silence
+## AC-008-05 — Empty reply rejected
+## AC-008-06 — Reply without CSRF token rejected
+## AC-008-07 — Customer content is escaped
+## AC-008-08 — Mobile-first targets
+## AC-008-09 — Bilingual UI
+## AC-008-10 — Meta rejects reply outside window
+## AC-008-11 — Inbox shows logged conversation history
+## AC-009-01 — app_secret_env is rejected
+## AC-009-02 — meta_cloud loads without app_secret_env
+## AC-009-03 — access_token_env still required
+## AC-009-04 — example.yml documents the global secret
+## AC-010-01 — Default retention is 90 days
+## AC-010-02 — Entry older than retention is purged
+## AC-010-03 — Entry at the boundary is kept
+## AC-010-04 — Out-of-range retention rejected
+## AC-010-05 — Retention above max rejected
+## AC-010-06 — Purge does not change conversation state
+## AC-010-07 — Purge runs at startup
+
+## Verification
+
 # 25-verification — 007-whatsapp-inbound-booking
 
 Stage 4 (Verifier). Attempt 1, phase 1. Pipeline mode: full. Branch spec/007-whatsapp-inbound-booking, worktree /tmp/opencode/ra-007.
@@ -179,3 +441,109 @@ at: 2026-11-26T20:03:59Z
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+
+---
+
+# Post-PR CI check — phase 2, round 1 (of max 3)
+
+PR: https://github.com/RexiAI/recepcionista-ai/pull/16 — head b48d8eb169e056894b4a8122f760a7c56e9ba0d9 (equals local HEAD)
+
+## Verdict (phase 2, round 1): PASS
+
+Failing check IDs: none. Pending: none. All checks terminal.
+
+## Evidence: post-PR CI checks (round 1)
+
+command: gh pr checks 16 --watch --interval 30; gh pr checks 16 --json name,state,bucket,workflow,link
+exit: 0
+at: 2026-11-26T20:16:14Z
+
+| Check | Workflow | bucket | state |
+|---|---|---|---|
+| Lint & Format | CI | pass | SUCCESS |
+| Typecheck | CI | pass | SUCCESS |
+| Unit Tests | CI | pass | SUCCESS |
+| Contract Tests | CI | pass | SUCCESS |
+| Integration Tests | CI | pass | SUCCESS |
+| Security Scan | CI | pass | SUCCESS |
+| security / CodeQL SAST | Security scans | pass | SUCCESS |
+| security / Trivy Filesystem Scan | Security scans | pass | SUCCESS |
+| Build & Release | CI | skipping | SKIPPED |
+| Docker Build & Push | CI | skipping | SKIPPED |
+
+Skipped = push-to-main-only jobs (Build & Release, Docker Build & Push); not run on pull_request, not counted as pass.
+
+## Evidence: workflow runs for head commit (round 1)
+
+command: gh run list --commit b48d8eb169e056894b4a8122f760a7c56e9ba0d9 --json databaseId,workflowName,status,conclusion,event
+exit: 0
+at: 2026-11-26T20:16:14Z
+
+[{"conclusion":"success","databaseId":45889637651,"event":"pull_request","status":"completed","workflowName":"Security scans"},{"conclusion":"success","databaseId":45889637203,"event":"pull_request","status":"completed","workflowName":"CI"}]
+
+No zero-job or startup_failure runs. (Short SHA `--commit b48d8eb` returned [] — gh requires the full SHA; full-SHA query above is authoritative.)
+Check-runs API (commits/<sha>/check-runs): 8 completed/success, 2 completed/skipped, 0 failure.
+Last log excerpt: n/a (no failures).
+
+## Quality gates
+
+# 30-report — 007-whatsapp-inbound-booking
+
+Pipeline mode: full. Tier: mvp. Branch: spec/007-whatsapp-inbound-booking.
+
+| Row | Value |
+|---|---|
+| Verifier verdict | PASS (25-verification.md, phase-1 attempt 2; traceability BLOCK from attempt 1 resolved at attempt 2) |
+| Mutation score | skipped — mvp tier (mutation testing is a production-tier gate; no tests added by this stage) |
+| Complexity summary (from Refactorer/Verifier) | complexity gate exit 0; design-principles 0 FAIL / 61 WARN (CC>6 heuristic warnings e.g. meta_inbound.py `_reply`, flagged to Architect) |
+| Equivalent mutants | none (no mutation run) |
+| Final test status | PASS, 582 passed |
+
+## Evidence: final test status
+
+command: uv run pytest -q
+exit: 0
+at: 2026-11-26T20:12:06Z
+Test-run hash: 24b82c6a076d5b4a90c93abb142baeb69e492c47490179394ae550e57f2b3a00
+(RERUN hash-mismatch vs Verifier record, so suite was re-run; pre-run hash == post-run hash. Log: /tmp/opencode/pl/final.log)
+
+## Evidence: mutation score
+
+command: none — skipped, mvp tier
+exit: 0
+at: 2026-11-26T20:12:06Z
+
+## Remediation record
+
+Phase 1: 1 BLOCK (traceability, AC-010-05 untraced), resolved at attempt 2 of 3. Phase 2: none.
+
+## Spec-006 follow-up security items
+
+- Item 1 (parse-before-verify): resolved by this spec's global-secret design.
+- Item 2 (multi-entry partial processing): resolved by this spec's global-secret design.
+- Item 3 (sanitize logged unknown phone_number_id): remains OPEN — app/api/routers/meta_webhooks.py:78 still logs `ident` raw (`log.warning("unknown whatsapp phone_number_id: %s", ident)`).
+
+PR: https://github.com/RexiAI/recepcionista-ai/pull/16 (10 task commits + 1 record commit)
+
+## 40-deploy.md
+
+# 40-deploy — Deploy verification (stage 5c)
+
+Repo classification: non-frontend (Python/FastAPI backend, server-rendered inbox; no vercel.json, no package.json, no Vercel Git integration)
+PR: https://github.com/RexiAI/recepcionista-ai/pull/16 (phase-2 CI PASS)
+Deploy URL: n/a
+Build: n/a | Health: n/a | E2E: n/a
+Phase-3 attempts: 0
+Timestamp: 2026-11-26T20:16:41Z
+
+Verdict: SKIPPED — Non-frontend repo — deploy verification not applicable
+
+## 45-decisions.md
+
+Condition: Pipeline mode for /tmp/opencode/ra-007/specs/007-whatsapp-inbound-booking
+Options: lite, full
+Chosen: full
+Why: classifier: 41 acceptance scenarios exceed the lite maximum of 5
+Reversibility: append a new entry with an explicit lite or full token
+At: 2026-11-26T16:21:07Z
+
