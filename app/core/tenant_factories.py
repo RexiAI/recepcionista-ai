@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Generic, TypeVar
 from zoneinfo import ZoneInfo
 
+from app.adapters.calendar.calcom import CalcomCalendarGateway
+from app.adapters.calendar.calendly import CalendlyCalendarGateway
+from app.adapters.calendar.http_client import ResilientHttpClient
 from app.adapters.calendar.in_memory import InMemoryCalendarGateway
 from app.adapters.messaging.in_memory import InMemoryMessagingGateway
 from app.adapters.sms.in_memory import InMemorySmsGateway
@@ -53,6 +57,25 @@ def _in_memory_calendar(config: TenantConfig) -> CalendarGateway:
     )
 
 
+def _api_key(config: TenantConfig) -> str:
+    """The calendar secret, read once at build time (the loader already checked it is set)."""
+    name = config.calendar.api_key_env or ""
+    value = os.environ.get(name)
+    if not value:
+        raise TenantConfigError(
+            f"tenant {config.tenant_id!r}: calendar.api_key_env: env var {name} is unset or empty"
+        )
+    return value
+
+
+def _calcom_calendar(config: TenantConfig) -> CalendarGateway:
+    return CalcomCalendarGateway(config, _api_key(config), ResilientHttpClient())
+
+
+def _calendly_calendar(config: TenantConfig) -> CalendarGateway:
+    return CalendlyCalendarGateway(config, _api_key(config), ResilientHttpClient())
+
+
 def _in_memory_messaging(config: TenantConfig) -> MessagingGateway:
     return InMemoryMessagingGateway()
 
@@ -96,6 +119,8 @@ def default_factories() -> Factories:
     """Factories with every provider this build ships registered."""
     factories = Factories(calendar_factory(), messaging_factory(), voice_factory(), sms_factory())
     factories.calendar.register("in_memory", _in_memory_calendar)
+    factories.calendar.register("calcom", _calcom_calendar)
+    factories.calendar.register("calendly", _calendly_calendar)
     factories.messaging.register("in_memory", _in_memory_messaging)
     factories.voice.register("in_memory", _in_memory_voice)
     factories.sms.register("in_memory", _in_memory_sms)

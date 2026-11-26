@@ -18,6 +18,8 @@ class CalendarErrorKind(str, Enum):
     SLOT_TAKEN = "SLOT_TAKEN"
     UNAVAILABLE = "UNAVAILABLE"
     INVALID_RANGE = "INVALID_RANGE"
+    UNKNOWN_STAFF = "UNKNOWN_STAFF"
+    INVALID_ATTENDEE = "INVALID_ATTENDEE"
 
 
 class SmsErrorKind(str, Enum):

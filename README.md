@@ -17,7 +17,7 @@ only those protocols, never a vendor SDK, and no test touches the network.
 |---|---|
 | `VoicePlatform` | `InMemoryVoicePlatform` (vendor-neutral payload); a self-hosted voice provider is added by a later spec |
 | `MessagingGateway` | `InMemoryMessagingGateway` (WhatsApp-style text/buttons/list/template) |
-| `CalendarGateway` | `InMemoryCalendarGateway`; a Google Calendar adapter implements the same port |
+| `CalendarGateway` | `InMemoryCalendarGateway`, `CalcomCalendarGateway`, `CalendlyCalendarGateway` |
 | `SmsGateway` | `InMemorySmsGateway`; a Twilio adapter implements the same port |
 
 The caller disclosure text owned by the backend is
@@ -36,6 +36,19 @@ gitignored. Secrets are referenced by env var name (`*_env` keys), never inline.
 `RECEPTIONIST_SLOT_LENGTH_MINUTES`, `RECEPTIONIST_BOOKING_HORIZON_DAYS`,
 `RECEPTIONIST_CALENDAR_TIMEZONE`. Global settings (`RECEPTIONIST_DATABASE_URL`,
 `RECEPTIONIST_WEBHOOK_SECRET`) stay in the environment.
+
+## Calendar providers
+
+Supported: **Cal.com** (API v2) and **Calendly** (API v2), selected per tenant with
+`calendar.provider`; **Booksy is unsupported** (the schema rejects it). Provider access
+findings and the recorded error shapes are in `docs/research/calendar-provider-access.md`.
+
+- Each staff entry names its own `event_type_id`; slots are listed and booked per staff member.
+- Customer emails are synthetic: the attendee is `<digits>@<booking_email_domain>` (the
+  E.164 phone without `+`). The real phone goes in Cal.com booking notes only and is
+  never sent to Calendly (Calendly would text it). Confirmations go to the customer via
+  WhatsApp, never by email.
+- Calendly Free allows one event type, so multi-staff tenants need a paid Calendly plan.
 
 ## Getting started
 

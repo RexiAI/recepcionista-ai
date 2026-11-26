@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from typing import Annotated, Any, Literal, get_args
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -21,7 +22,7 @@ from pydantic_core import InitErrorDetails
 from app.domain.e164 import E164_PATTERN
 from app.domain.phones import is_valid_for_country
 
-CalendarProvider = Literal["in_memory"]
+CalendarProvider = Literal["in_memory", "calcom", "calendly"]
 MessagingProvider = Literal["in_memory"]
 VoiceProvider = Literal["in_memory"]
 CALENDAR_PROVIDERS: tuple[str, ...] = get_args(CalendarProvider)
@@ -45,9 +46,27 @@ class _Strict(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
 
+# Lowercase hostname with at least two labels; the synthetic-attendee mailbox domain.
+BookingEmailDomain = Annotated[
+    str,
+    StringConstraints(pattern=r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$"),
+]
+# Providers whose calendar lives in a third-party account the tenant must authorise.
+REMOTE_CALENDARS: frozenset[str] = frozenset({"calcom", "calendly"})
+# Per-provider shape of the staff ``event_type_id`` (Cal.com numeric id, Calendly URI).
+EVENT_TYPE_ID_PATTERNS: dict[str, str] = {
+    "calcom": r"^[0-9]+$",
+    "calendly": r"^https://api\.calendly\.com/event_types/.+$",
+}
+
+
 class CalendarSettings(_Strict):
+    # The domain pattern needs a look-ahead, which the default Rust regex engine lacks.
+    model_config = ConfigDict(frozen=True, extra="forbid", regex_engine="python-re")
+
     provider: CalendarProvider
     api_key_env: EnvName | None = None
+    booking_email_domain: BookingEmailDomain | None = None
 
 
 class WhatsappSettings(_Strict):
@@ -70,6 +89,7 @@ class TelephonySettings(_Strict):
 class StaffMember(_Strict):
     name: NonEmpty
     provider_id: NonEmpty
+    event_type_id: NonEmpty | None = None
 
 
 class SlotSettings(_Strict):
@@ -146,6 +166,32 @@ class TenantConfig(_Strict):
         for key, number in self._phone_fields():
             if not is_valid_for_country(number, self.country):
                 raise _error(tuple(key.split(".")), f"not a valid {self.country} number", number)
+        return self
+
+    def _calendar_problems(self) -> Iterator[tuple[tuple[str, ...], str, Any]]:
+        """Every way a remote calendar block or its staff list is incomplete."""
+        if self.calendar.provider not in REMOTE_CALENDARS:
+            return
+        for field_name in ("api_key_env", "booking_email_domain"):
+            if getattr(self.calendar, field_name) is None:
+                yield ("calendar", field_name), "required for this calendar provider", None
+        if not self.staff:
+            yield ("staff",), "at least one staff member is required", None
+        yield from self._event_type_problems()
+
+    def _event_type_problems(self) -> Iterator[tuple[tuple[str, ...], str, Any]]:
+        provider = self.calendar.provider
+        for index, member in enumerate(self.staff):
+            key = ("staff", str(index), "event_type_id")
+            if member.event_type_id is None:
+                yield key, "required for this calendar provider", None
+            elif re.match(EVENT_TYPE_ID_PATTERNS[provider], member.event_type_id) is None:
+                yield key, f"not a valid {provider} event type id", member.event_type_id
+
+    @model_validator(mode="after")
+    def _calendar_is_complete(self) -> TenantConfig:
+        for key, message, value in self._calendar_problems():
+            raise _error(key, message, value)
         return self
 
     @model_validator(mode="after")

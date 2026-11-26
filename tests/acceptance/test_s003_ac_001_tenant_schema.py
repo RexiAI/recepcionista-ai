@@ -80,8 +80,8 @@ def test_ac_001_11_env_reference_must_be_an_env_var_name() -> None:
     assert "calendar.api_key_env" in failed_keys(nested("calendar.api_key_env", "sk_live_abc"))
 
 
-def test_ac_001_12_calcom_rejected_until_implemented() -> None:
-    assert "calendar.provider" in failed_keys(nested("calendar.provider", "calcom"))
+def test_ac_001_12_unimplemented_calendar_provider_rejected() -> None:
+    assert "calendar.provider" in failed_keys(nested("calendar.provider", "booksy"))
 
 
 def test_ac_001_13_meta_cloud_rejected_until_implemented() -> None:

@@ -12,8 +12,19 @@ contact_mode: ai_voice        # ai_voice | whatsapp_followup
 owner_phone: "+13055550190"   # E.164; receives owner summaries
 
 calendar:
-  provider: in_memory         # only in_memory is implemented today
-  # api_key_env: CALENDAR_API_KEY_EXAMPLE   # optional: NAME of the env var holding the key
+  provider: in_memory         # in_memory | calcom | calendly (booksy is not supported)
+  # api_key_env: CALENDAR_API_KEY_EXAMPLE   # NAME of the env var holding the key; required for calcom/calendly
+  #
+  # Cal.com block (staff entries then need a numeric event_type_id, e.g. "12345"):
+  #   provider: calcom
+  #   api_key_env: CALCOM_API_KEY_EXAMPLE
+  #   booking_email_domain: book.example.com   # lowercase hostname; customers book as <digits>@<domain>
+  #
+  # Calendly block (staff entries then need event_type_id "https://api.calendly.com/event_types/<ID>"):
+  #   provider: calendly
+  #   api_key_env: CALENDLY_PAT_EXAMPLE
+  #   booking_email_domain: book.example.com
+  #   Calendly Free allows one event type, so multi-staff tenants need a paid Calendly plan.
 
 whatsapp:                     # required for every tenant
   provider: in_memory
@@ -30,9 +41,10 @@ voice:                        # required when contact_mode is ai_voice
 telephony:                    # optional
   phone_number: "+13055550192"   # missed-call routing key for whatsapp_followup tenants
 
-staff:                        # list of {name, provider_id}
+staff:                        # list of {name, provider_id, event_type_id}
   - name: Pat Rivera
     provider_id: staff-1
+    # event_type_id: "12345"    # required for calcom (digits) / calendly (event type URI)
 
 slots:
   max_options: 3              # integer >= 1
