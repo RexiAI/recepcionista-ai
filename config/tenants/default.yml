@@ -1,0 +1,34 @@
+# Default tenant: the former .env policy values. Placeholder numbers/ids only —
+# real ones go in gitignored tenant files.
+tenant_id: default
+display_name: Default Plumbing
+timezone: America/New_York
+locale: en-US
+country: US
+contact_mode: ai_voice
+owner_phone: "+13055550101"
+
+calendar:
+  provider: in_memory
+
+whatsapp:
+  provider: in_memory
+  phone_number_id: "000000000000000"
+  templates: {}
+
+voice:
+  provider: in_memory
+  phone_number: "+13055550102"
+
+staff: []
+
+slots:
+  max_options: 3
+  slot_length_minutes: 60
+  booking_horizon_days: 7
+  display_format: "%a %d %b %H:%M"
+
+plan:
+  id: us_premium_600
+  voice_minutes_per_month: 600
+  whatsapp_followups_per_month: 600

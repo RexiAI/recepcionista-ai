@@ -15,13 +15,27 @@ only those protocols, never a vendor SDK, and no test touches the network.
 
 | Port | Implementations |
 |---|---|
-| `VoicePlatform` | `RetellVoicePlatform` (live); `VapiVoicePlatform` (stub — normalizes payloads, not wired for live traffic) |
+| `VoicePlatform` | `InMemoryVoicePlatform` (vendor-neutral payload); a self-hosted voice provider is added by a later spec |
+| `MessagingGateway` | `InMemoryMessagingGateway` (WhatsApp-style text/buttons/list/template) |
 | `CalendarGateway` | `InMemoryCalendarGateway`; a Google Calendar adapter implements the same port |
 | `SmsGateway` | `InMemorySmsGateway`; a Twilio adapter implements the same port |
 
 The caller disclosure text owned by the backend is
 `app.domain.disclosure.call_disclosure`. The voice agent's prompt itself lives
 in the vendor console.
+
+## Tenant configuration
+
+Each customer is one YAML file in `config/tenants/` (override the directory with
+`RECEPTIONIST_TENANTS_DIR`). Files are loaded once at startup; an invalid file
+stops the app from starting. `config/tenants/example.yml` documents every key;
+`config/tenants/default.yml` holds placeholder values. Real tenant files are
+gitignored. Secrets are referenced by env var name (`*_env` keys), never inline.
+
+**Removed env keys** (now per-tenant YAML): `RECEPTIONIST_OWNER_PHONE`,
+`RECEPTIONIST_SLOT_LENGTH_MINUTES`, `RECEPTIONIST_BOOKING_HORIZON_DAYS`,
+`RECEPTIONIST_CALENDAR_TIMEZONE`. Global settings (`RECEPTIONIST_DATABASE_URL`,
+`RECEPTIONIST_WEBHOOK_SECRET`) stay in the environment.
 
 ## Getting started
 
