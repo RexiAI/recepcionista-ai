@@ -33,3 +33,5 @@ Pre-run hash == post-run hash (7ae4fd38…); 313 tests passed.
 
 - Phase 1 BLOCK: `traceability` (AC-008-02, AC-008-04 untraced + cross-spec ID collisions from specs/004..010) — resolved at phase-1 attempt 2 (carried from `25-verification.md`; fix: AC-008-01..04 tests individually named, specs/004..010 moved out of repo).
 - Phase 2: none. Phase 3: none.
+
+PR: https://github.com/RexiAI/recepcionista-ai/pull/11 (draft) — 11 commits (10 task + 1 docs), plus this record commit
