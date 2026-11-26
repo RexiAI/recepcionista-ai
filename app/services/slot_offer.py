@@ -14,7 +14,7 @@ from app.domain.events import Slot
 from app.domain.message_catalog import messages_for
 from app.domain.messaging import MAX_LIST_ROWS, ListRow
 from app.domain.result import Err, Ok
-from app.domain.whatsapp import SLOT_PREFIX
+from app.domain.whatsapp import SLOT_PREFIX, FlowOutcome
 from app.repositories.whatsapp_store import WhatsappStore
 from app.services.outbound import log_failed_send
 
@@ -28,17 +28,18 @@ class SlotOfferService:
         self._store = store
         self._clock = clock
 
-    def offer(self, tenant: TenantContainer, phone: str) -> None:
+    def offer(self, tenant: TenantContainer, phone: str) -> FlowOutcome:
         messages = messages_for(tenant.config.locale)
         found = self._free_slots(tenant)
         if isinstance(found, Err):
             log_failed_send(tenant.messaging.send_text(phone, messages.generic_error), "apology")
-            return
+            return FlowOutcome.FAILED
         if not found.value:
             log_failed_send(tenant.messaging.send_text(phone, messages.no_slots), "no-slots")
-            return
+            return FlowOutcome.NO_SLOTS
         rows = [self._row(tenant, phone, staff, slot) for staff, slot in found.value]
         log_failed_send(tenant.messaging.send_list(phone, messages.pick_slot, rows), "slot list")
+        return FlowOutcome.IN_PROGRESS
 
     def _free_slots(
         self, tenant: TenantContainer

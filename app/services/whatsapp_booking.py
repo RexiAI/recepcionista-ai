@@ -16,7 +16,7 @@ from app.domain.message_catalog import SPANISH, Messages, messages_for
 from app.domain.messaging import Button
 from app.domain.money import format_minor_units
 from app.domain.result import Err
-from app.domain.whatsapp import NO_PREFIX, SLOT_PREFIX, YES_PREFIX
+from app.domain.whatsapp import NO_PREFIX, SLOT_PREFIX, YES_PREFIX, FlowOutcome
 from app.repositories.whatsapp_store import SlotChoice, WhatsappStore
 from app.services.outbound import log_failed_send, notify_owner_text
 from app.services.slot_offer import SlotOfferService
@@ -69,43 +69,42 @@ class BookingConfirmationService:
         self._store = store
         self._offers = SlotOfferService(store, clock)
 
-    def select(self, tenant: TenantContainer, phone: str, row_id: str) -> None:
+    def select(self, tenant: TenantContainer, phone: str, row_id: str) -> FlowOutcome:
         token = row_id.removeprefix(SLOT_PREFIX)
         choice = self._store.get_choice(tenant.config.tenant_id, phone, token)
         if choice is None:
-            self._offers.offer(tenant, phone)
-            return
+            return self._offers.offer(tenant, phone)
         messages = messages_for(tenant.config.locale)
         buttons = [Button(YES_PREFIX + token, messages.yes), Button(NO_PREFIX + token, messages.no)]
         body = confirmation_body(tenant, choice)
         log_failed_send(tenant.messaging.send_buttons(phone, body, buttons), "confirmation")
+        return FlowOutcome.IN_PROGRESS
 
-    def decline(self, tenant: TenantContainer, phone: str, token: str) -> None:
+    def decline(self, tenant: TenantContainer, phone: str, token: str) -> FlowOutcome:
         self._offers.offer(tenant, phone)
+        return FlowOutcome.DECLINED
 
     def confirm(
         self, tenant: TenantContainer, phone: str, token: str, profile_name: str | None
-    ) -> None:
+    ) -> FlowOutcome:
         choice = self._store.get_choice(tenant.config.tenant_id, phone, token)
         if choice is None:
-            self._offers.offer(tenant, phone)
-            return
+            return self._offers.offer(tenant, phone)
         if not self._store.claim_booking(token):
             log.info("confirmation token already used: tenant=%s", tenant.config.tenant_id)
-            return
-        self._book(tenant, phone, token, choice, profile_name or phone)
+            return FlowOutcome.IN_PROGRESS
+        return self._book(tenant, phone, token, choice, profile_name or phone)
 
     def _book(
         self, tenant: TenantContainer, phone: str, token: str, choice: SlotChoice, name: str
-    ) -> None:
+    ) -> FlowOutcome:
         config = tenant.config
         length = timedelta(minutes=config.slots.slot_length_minutes)
         slot = Slot(choice.start, choice.start + length, choice.staff_id)
         booked = tenant.calendar.book(slot, _details(tenant, phone, name))
         if isinstance(booked, Err):
             self._store.release_booking(token)
-            self._apologise(tenant, phone, booked.error.kind)
-            return
+            return self._apologise(tenant, phone, booked.error.kind)
         messages = messages_for(config.locale)
         when = _when(tenant, choice.start)
         text = messages.confirmed.format(when=when)
@@ -114,14 +113,18 @@ class BookingConfirmationService:
             customer=name, phone=phone, when=when, staff=_staff_name(tenant, choice.staff_id)
         )
         notify_owner_text(tenant.sms, config.owner_phone, owner_text, "booking")
+        return FlowOutcome.BOOKED
 
-    def _apologise(self, tenant: TenantContainer, phone: str, kind: CalendarErrorKind) -> None:
+    def _apologise(
+        self, tenant: TenantContainer, phone: str, kind: CalendarErrorKind
+    ) -> FlowOutcome:
         messages = messages_for(tenant.config.locale)
         taken = kind is CalendarErrorKind.SLOT_TAKEN
         text = messages.slot_taken if taken else messages.generic_error
         log_failed_send(tenant.messaging.send_text(phone, text), "apology")
         if taken:
-            self._offers.offer(tenant, phone)
+            return self._offers.offer(tenant, phone)
+        return FlowOutcome.FAILED
 
 
 def _details(tenant: TenantContainer, phone: str, name: str) -> CallerDetails:
