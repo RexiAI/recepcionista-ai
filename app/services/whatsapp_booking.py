@@ -16,6 +16,7 @@ from app.domain.message_catalog import SPANISH, Messages, messages_for
 from app.domain.messaging import Button
 from app.domain.money import format_minor_units
 from app.domain.result import Err
+from app.domain.slot_format import format_slot
 from app.domain.whatsapp import NO_PREFIX, SLOT_PREFIX, YES_PREFIX, FlowOutcome
 from app.repositories.whatsapp_store import SlotChoice, WhatsappStore
 from app.services.outbound import log_failed_send, notify_owner_text
@@ -25,14 +26,20 @@ log = logging.getLogger(__name__)
 BOOKING_NOTE = "WhatsApp follow-up booking"
 
 
-def _when(tenant: TenantContainer, start: datetime) -> str:
-    local = start.astimezone(ZoneInfo(tenant.config.timezone))
-    return local.strftime(tenant.config.slots.display_format)
-
-
 def _staff_name(tenant: TenantContainer, staff_id: str) -> str:
     names = {m.provider_id: m.name for m in tenant.config.staff}
     return names.get(staff_id, staff_id)
+
+
+def _when(tenant: TenantContainer, start: datetime, staff_id: str) -> str:
+    config = tenant.config
+    return format_slot(
+        config.slots.display_format,
+        _staff_name(tenant, staff_id),
+        start,
+        config.locale,
+        ZoneInfo(config.timezone),
+    )
 
 
 def _where(tenant: TenantContainer) -> str:
@@ -53,7 +60,7 @@ def confirmation_body(tenant: TenantContainer, choice: SlotChoice) -> str:
     """The prompt summarising the slot, ending with the localized question."""
     messages = messages_for(tenant.config.locale)
     lines = [
-        f"{messages.when}: {_when(tenant, choice.start)}",
+        f"{messages.when}: {_when(tenant, choice.start, choice.staff_id)}",
         f"{messages.where}: {_where(tenant)}",
         f"{messages.with_staff}: {_staff_name(tenant, choice.staff_id)}",
         *_price_line(tenant, choice.staff_id, messages),
@@ -106,7 +113,7 @@ class BookingConfirmationService:
             self._store.release_booking(token)
             return self._apologise(tenant, phone, booked.error.kind)
         messages = messages_for(config.locale)
-        when = _when(tenant, choice.start)
+        when = _when(tenant, choice.start, choice.staff_id)
         text = messages.confirmed.format(when=when)
         log_failed_send(tenant.messaging.send_text(phone, text), "booking confirmation")
         owner_text = messages.owner_booking.format(
