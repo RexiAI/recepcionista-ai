@@ -31,6 +31,8 @@ class Messages:
     menu_otro: str
     handoff_notice: str
     owner_handoff: str
+    voice_unknown_caller: str
+    voice_booking_note: str
 
 
 SPANISH = Messages(
@@ -59,6 +61,8 @@ SPANISH = Messages(
     menu_otro="Otro",
     handoff_notice="El responsable te responderá en breve.",
     owner_handoff="Un cliente ({phone}) quiere hablar contigo por WhatsApp. Canal: {transport}.",
+    voice_unknown_caller="Llamante sin identificar",
+    voice_booking_note="Cita reservada por llamada con el asistente de voz.",
 )
 
 ENGLISH = Messages(
@@ -87,6 +91,8 @@ ENGLISH = Messages(
     menu_otro="Other",
     handoff_notice="The owner will reply to you shortly.",
     owner_handoff="A customer ({phone}) wants to talk to you on WhatsApp. Channel: {transport}.",
+    voice_unknown_caller="Unidentified caller",
+    voice_booking_note="Appointment booked on a call with the voice assistant.",
 )
 
 

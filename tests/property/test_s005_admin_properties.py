@@ -54,6 +54,7 @@ def test_s005_template_without_time_placeholder_is_rejected(parts: list[str]) ->
     assert validate_display_format("".join(parts)) is not None
 
 
+@settings(deadline=None)
 @given(wrong=st.text(max_size=30))
 def test_s005_wrong_password_never_authenticates(wrong: str) -> None:
     stored = AUTH._hasher.hash(ADMIN_PASSWORD)

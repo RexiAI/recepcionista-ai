@@ -20,3 +20,8 @@ DISCLOSURE_ES = (
 def call_disclosure() -> str:
     """The bilingual disclosure spoken at the start of every call."""
     return f"{DISCLOSURE_EN} {DISCLOSURE_ES}"
+
+
+def disclosure_for(language: str) -> str:
+    """The disclosure in one language (``es`` or anything else for English)."""
+    return DISCLOSURE_ES if language == "es" else DISCLOSURE_EN

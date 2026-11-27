@@ -17,6 +17,7 @@ from app.adapters.messaging.in_memory import InMemoryMessagingGateway
 from app.adapters.messaging.meta_cloud import MetaCloudMessagingGateway
 from app.adapters.sms.in_memory import InMemorySmsGateway
 from app.adapters.voice.in_memory import InMemoryVoicePlatform
+from app.adapters.voice.selfhosted.platform import SelfHostedVoicePlatform
 from app.core.tenant_config import TenantConfig
 from app.domain.errors import TenantConfigError
 from app.domain.ports import CalendarGateway, MessagingGateway, SmsGateway, VoicePlatform
@@ -99,6 +100,10 @@ def _in_memory_voice(config: TenantConfig) -> VoicePlatform:
     return InMemoryVoicePlatform()
 
 
+def _selfhosted_voice(config: TenantConfig) -> VoicePlatform:
+    return SelfHostedVoicePlatform()
+
+
 def calendar_factory() -> ProviderFactory[CalendarGateway]:
     return ProviderFactory("calendar", lambda c: c.calendar.provider)
 
@@ -135,5 +140,6 @@ def default_factories() -> Factories:
     factories.messaging.register("in_memory", _in_memory_messaging)
     factories.messaging.register("meta_cloud", _meta_cloud_messaging)
     factories.voice.register("in_memory", _in_memory_voice)
+    factories.voice.register("selfhosted", _selfhosted_voice)
     factories.sms.register("in_memory", _in_memory_sms)
     return factories

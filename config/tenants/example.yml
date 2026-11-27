@@ -55,9 +55,35 @@ handoff:                      # optional; what happens after the customer picks 
 #   (needs platform env RECEPTIONIST_ADMIN_SESSION_SECRET to sign the session cookie)
 
 voice:                        # required when contact_mode is ai_voice
-  provider: in_memory
+  provider: selfhosted        # in_memory | selfhosted
   phone_number: "+13055550191"   # E.164; unique across tenants (voice + telephony)
   # api_key_env: VOICE_API_KEY_EXAMPLE         # optional env var NAME
+  selfhosted:                 # required exactly when provider is selfhosted (spec 010); secrets only via *_env names
+    telephony:
+      provider: twilio        # twilio (Zadarma/SIP is not supported)
+      account_sid_env: TWILIO_ACCOUNT_SID_EXAMPLE
+      auth_token_env: TWILIO_AUTH_TOKEN_EXAMPLE   # also verifies X-Twilio-Signature on the inbound webhook
+    stt:
+      provider: deepgram
+      model: nova-3
+      api_key_env: DEEPGRAM_API_KEY_EXAMPLE
+    llm:
+      provider: deepseek      # deepseek | groq — switching is a YAML-only change
+      model: deepseek-flash   # verified in docs/research/voz-ia-self-hosted.md §Verificación spec 010
+      api_key_env: DEEPSEEK_API_KEY_EXAMPLE
+      # Fallback if DeepSeek time-to-first-token is too slow from your VPS (measured p95 was 752 ms from a
+      # workstation): provider: groq, model: <a Groq tool-calling model id>, api_key_env: GROQ_API_KEY_EXAMPLE
+    tts:
+      provider: google
+      voices:                 # exactly the keys es and en
+        es: es-ES-Neural2-A
+        en: en-US-Neural2-C
+      credentials_env: GOOGLE_TTS_CREDENTIALS_EXAMPLE
+    first_response_budget_ms: 1500   # integer >= 1; a slower first reply is logged as a WARNING
+  #
+  # The inbound Twilio webhook is POST /v1/webhooks/twilio/voice on the voice.phone_number; set the platform env
+  # RECEPTIONIST_VOICE_MEDIA_STREAM_URL (wss://… of the media-stream server) or inbound AI calls answer 503.
+  # With no voice minutes left the call is rejected and the caller gets the WhatsApp missed-call follow-up.
 
 telephony:                    # optional; required for contact_mode whatsapp_followup
   phone_number: "+13055550192"   # E.164 number Twilio forwards; unique across tenants (voice + telephony)

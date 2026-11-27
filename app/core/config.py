@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     # The externally visible origin Twilio signed against, e.g. https://api.example.com
     public_base_url: str | None = None
 
+    # The wss:// URL of the self-hosted voice agent's media stream; unset => inbound AI calls 503.
+    voice_media_stream_url: str | None = None
+
     database_url: str = "sqlite:///./receptionist.db"
 
     # Where tenant files live (the admin page writes them); same variable the loader reads.

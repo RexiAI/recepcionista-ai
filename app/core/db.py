@@ -8,6 +8,7 @@ from sqlalchemy.engine import Engine
 from sqlmodel import SQLModel, create_engine
 
 import app.models.call_log  # noqa: F401  (registers the table on SQLModel.metadata)
+import app.models.voice_usage  # noqa: F401
 import app.models.whatsapp  # noqa: F401
 
 

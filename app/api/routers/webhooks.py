@@ -8,7 +8,7 @@ from typing import Any, cast
 
 from fastapi import APIRouter, Depends, Request
 
-from app.api.deps import CallLogStoreDep, ContainerDep
+from app.api.deps import CallLogStoreDep, ContainerDep, VoiceUsageDep
 from app.api.errors import ApiError
 from app.api.security import require_webhook_signature
 from app.domain.errors import error_code
@@ -37,6 +37,7 @@ async def end_of_call(
     request: Request,
     container: ContainerDep,
     store: CallLogStoreDep,
+    usage: VoiceUsageDep,
 ) -> EndOfCallOut:
     """Handle one vendor end-of-call report."""
     payload = await _json_body(request)
@@ -62,6 +63,7 @@ async def end_of_call(
 
     handler = EndOfCallHandler(logs=store, sms=tenant.sms, owner_phone=tenant.config.owner_phone)
     outcome = handler.handle(normalized.value, result)
+    usage.record_call(tenant.config, normalized.value)
     return EndOfCallOut(
         call_id=normalized.value.call_id,
         sms_sent=outcome.sms_error is None,

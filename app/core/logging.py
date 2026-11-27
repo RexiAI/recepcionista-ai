@@ -31,14 +31,17 @@ class JsonFormatter(logging.Formatter):
     """One JSON object per log line, carrying the trace id."""
 
     def format(self, record: logging.LogRecord) -> str:
-        return json.dumps(
-            {
-                "level": record.levelname,
-                "logger": record.name,
-                "message": record.getMessage(),
-                "traceId": current_trace_id(),
-            }
-        )
+        entry: dict[str, object] = {
+            "level": record.levelname,
+            "logger": record.name,
+            "message": record.getMessage(),
+            "traceId": current_trace_id(),
+        }
+        # Structured fields a call site attaches with ``extra={"fields": {...}}``.
+        fields = getattr(record, "fields", None)
+        if isinstance(fields, dict):
+            entry.update(fields)
+        return json.dumps(entry)
 
 
 _APP_LOGGER = "app"

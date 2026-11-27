@@ -17,9 +17,11 @@ from app.core.tenants import TenantContainer
 from app.domain.ports import CallLogStore
 from app.repositories.conversation_store import ConversationStore
 from app.repositories.sqlite_call_log import SqliteCallLogStore
+from app.repositories.voice_usage import SqliteVoiceUsageStore
 from app.repositories.whatsapp_store import WhatsappStore
 from app.services.booking_service import BookingService
 from app.services.orchestration import CallOrchestrator
+from app.services.voice_usage import VoiceUsageService
 
 
 def get_settings(request: Request) -> Settings:
@@ -52,6 +54,15 @@ def get_whatsapp_store(settings: SettingsDep) -> Iterator[WhatsappStore]:
 
 
 WhatsappStoreDep = Annotated[WhatsappStore, Depends(get_whatsapp_store)]
+
+
+def get_voice_usage(settings: SettingsDep) -> Iterator[VoiceUsageService]:
+    """One database session per request for the monthly AI-voice minute usage."""
+    with Session(engine_for(settings.database_url)) as session:
+        yield VoiceUsageService(SqliteVoiceUsageStore(session))
+
+
+VoiceUsageDep = Annotated[VoiceUsageService, Depends(get_voice_usage)]
 
 
 def get_conversation_store(settings: SettingsDep) -> Iterator[ConversationStore]:
