@@ -50,6 +50,7 @@ addopts = "-q --strict-markers -m 'not e2e'"
 markers = [
     "integration: exercises the HTTP surface with in-memory infrastructure",
     "e2e: runs against real sandbox providers; excluded by default, skipped without credentials",
+    "slow: takes minutes of wall-clock time (e.g. the 120 s idle WebSocket check); runs by default",
 ]
 
 [tool.ruff]

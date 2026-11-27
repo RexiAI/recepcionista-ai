@@ -1,0 +1,293 @@
+# 25-verification — spec 009-vps-deployment
+
+Verifier: stage 4, attempt 1, phase 1 (mode: full). Branch spec/009-vps-deployment, worktree /tmp/opencode/ra-009.
+Env: SPEC_LOOP_COUNT=0 SPEC_PHASE1_RETRIES=0 SPEC_PHASE2_RETRIES=0.
+
+## Verdict: FAIL
+
+Failing gate IDs: `traceability-s009` (mandatory orchestrator check 1).
+
+- AC-005-02 (HTTP redirects to HTTPS) has **no `test_s009_` test**. `check-scenario-traceability.sh` exited 0 only because the ID
+  `AC-005-02` / `ac_005_02` collides with archived-spec tests (`test_s010_ac_005_02_*`, `test_s005_ac_005_02_*`, `test_ac_005_02_*` in s003/s004/s006/s007).
+  This is the false-trace the orchestrator asked to rule out. 58/59 scenarios have an s009 test; 1 does not.
+- Every other gate is clean (see evidence). Fix routes to the Coder: add `test_s009_ac_005_02_*` (or record AC-005-02 as an e2e/manual check with justification approved at the human gate).
+
+## Evidence: scenario traceability
+
+command: .standards/scripts/check-scenario-traceability.sh --spec 009-vps-deployment --json
+exit: 0
+at: 2026-11-27T13:18:20Z
+
+{
+  "checks": [1, 2],
+  "passes": ["AC-001-01 — traced to a test", "AC-001-02 — traced to a test", "AC-001-03 — traced to a test", "AC-001-04 — traced to a test", "AC-001-05 — traced to a test", "AC-001-06 — traced to a test", "AC-002-01 — traced to a test", "AC-002-02 — traced to a test", "AC-002-03 — traced to a test", "AC-002-04 — traced to a test", "AC-003-01 — traced to a test", "AC-003-02 — traced to a test", "AC-003-03 — traced to a test", "AC-003-04 — traced to a test", "AC-003-05 — traced to a test", "AC-004-01 — traced to a test", "AC-004-02 — traced to a test", "AC-004-03 — traced to a test", "AC-004-04 — traced to a test", "AC-004-05 — traced to a test", "AC-004-06 — traced to a test", "AC-004-07 — traced to a test", "AC-004-08 — traced to a test", "AC-005-01 — traced to a test", "AC-005-02 — traced to a test", "AC-005-03 — traced to a test", "AC-005-04 — traced to a test", "AC-006-01 — traced to a test", "AC-006-02 — traced to a test", "AC-006-03 — traced to a test", "AC-006-04 — traced to a test", "AC-006-05 — traced to a test", "AC-009-01 — traced to a test", "AC-009-02 — traced to a test", "AC-009-03 — traced to a test", "AC-009-04 — traced to a test", "AC-009-05 — traced to a test", "AC-009-06 — traced to a test", "AC-009-07 — traced to a test", "AC-009-08 — traced to a test", "AC-009-09 — traced to a test", "AC-009-10 — traced to a test", "AC-009-11 — traced to a test", "AC-009-12 — traced to a test", "AC-009-13 — traced to a test", "AC-009-14 — traced to a test", "AC-009-15 — traced to a test", "AC-009-16 — traced to a test", "AC-009-17 — traced to a test", "AC-009-18 — traced to a test", "AC-009-19 — traced to a test", "AC-009-20 — traced to a test", "AC-009-21 — traced to a test", "AC-009-22 — traced to a test", "AC-009-23 — traced to a test", "AC-009-24 — traced to a test", "AC-009-25 — traced to a test", "AC-009-26 — traced to a test", "AC-009-27 — traced to a test"],
+  "fails": []
+}
+
+Supplementary s009-scoped trace (orchestrator check 1):
+
+command: for id in <59 scenario IDs from 20-acceptance>; do grep -rhoE "def test_s009_<id>_\w+" tests/ || echo MISSING $id; done
+exit: 0
+at: 2026-11-27T13:18:20Z
+
+MISSING AC-005-02
+
+## Evidence: full test suite
+
+command: uv run pytest
+exit: 0
+at: 2026-11-27T13:10:58Z
+Test-run hash: a0c6ecc58716d19d48a1a73678b9f98dea55417dd4ead1cfd149a6d6029c47e8
+
+SUMMARY: mode=run exit=0 signal=0 log_lines=15 log=/tmp/pipeline/009-verifier-suite.log
+946 passed, 5 deselected in 348.20s (0:05:48)
+Pre-run hash identical to post-run hash (no tree-changed-during-run). 5 deselected = `-m 'not e2e'` addopts (pyproject.toml:49), not skips; 0 skipped.
+full log: §Raw log: full test suite
+
+## Evidence: complexity gate
+
+command: uv run ruff check --select C901 --config 'lint.mccabe.max-complexity=6' scripts/deploy_secrets.py tests/support/ tests/acceptance/test_s009_* tests/property/test_s009_* tests/unit/test_s009_*
+exit: 0
+at: 2026-11-27T13:18:20Z
+
+All checks passed!
+
+command: uv run bandit -q -r app/
+exit: 0
+at: 2026-11-27T13:18:20Z
+
+(no output — no issues)
+
+command: shellcheck scripts/*.sh
+exit: 0
+at: 2026-11-27T13:18:20Z
+
+(no output — clean)
+
+Note: `.kamal/secrets` is a Kamal dotenv file, not a shell script; shellcheck on it reports SC2148/SC2269 (expected for dotenv syntax), not counted.
+
+## Evidence: design-principles gate
+
+command: .standards/scripts/check-code-principles.sh --json
+exit: 0
+at: 2026-11-27T13:17:20Z
+
+{"fails":[],"warns_count":99,"gates":["complexity","dry","yagni","solid","component-per-file","property-tests","comments","naming","null-discipline"],"tier":"mvp"}
+FAIL lines: none.
+WARN lines (99, verbatim; the only one in spec-009 files is flagged — scripts/backup-sqlite.sh:6 commented-out code):
+WARN Cyclomatic complexity >6 (python): ./app/services/whatsapp_booking.py:50:59:_price_line:CC=7 [approximate heuristic — comprehension/decorator forms can inflate the count; ADR 0006 warn phase]
+WARN Cyclomatic complexity >6 (python): ./app/services/booking_tools.py:107:121:_find_slots:CC=8 [approximate heuristic — comprehension/decorator forms can inflate the count; ADR 0006 warn phase]
+WARN Cyclomatic complexity >6 (python): ./app/core/tenant_config.py:255:263:_routing_problems:CC=8 [approximate heuristic — comprehension/decorator forms can inflate the count; ADR 0006 warn phase]
+WARN Cyclomatic complexity >6 (python): ./app/adapters/voice/selfhosted/llm.py:104:118:build:CC=7 [approximate heuristic — comprehension/decorator forms can inflate the count; ADR 0006 warn phase]
+WARN Cyclomatic complexity >6 (python): ./app/adapters/messaging/meta_inbound.py:25:37:_reply:CC=12 [approximate heuristic — comprehension/decorator forms can inflate the count; ADR 0006 warn phase]
+WARN Cyclomatic complexity >6 (python): ./app/adapters/messaging/meta_inbound.py:37:44:_profile_name:CC=7 [approximate heuristic — comprehension/decorator forms can inflate the count; ADR 0006 warn phase]
+WARN Cyclomatic complexity >6 (python): ./app/adapters/messaging/meta_inbound.py:69:82:inbound_events:CC=7 [approximate heuristic — comprehension/decorator forms can inflate the count; ADR 0006 warn phase]
+WARN Possible duplication (3x identical 4-line block, first at ./app/adapters/messaging/in_memory.py:50): to: str, /template_name: str, /params: Mapping[str, str], /self,
+WARN Possible duplication (3x identical 4-line block, first at ./app/adapters/messaging/in_memory.py:51): template_name: str, /params: Mapping[str, str], /buttons: Sequence[Button] = (), /to: str,
+WARN Possible duplication (3x identical 4-line block, first at ./app/adapters/messaging/in_memory.py:49): self, /to: str, /template_name: str, /def send_template(
+WARN Possible duplication (3x identical 4-line block, first at ./app/adapters/calendar/calcom.py:59): if isinstance(sent, Err): /return sent /try: /)
+WARN Possible duplication (2x identical 4-line block, first at ./app/adapters/messaging/in_memory.py:12): validate_rows, /) /from app.domain.ports import MessagingResult /validate_buttons,
+WARN Possible duplication (2x identical 4-line block, first at ./app/api/routers/inbox.py:119): tenant = _tenant(container, token) /conv = _handed_off(store, tenant, digits) /form = await _form(request) /) -> Response:
+WARN Possible duplication (2x identical 4-line block, first at ./app/api/routers/inbox.py:116): store: ConversationStoreDep, /lang: LangQuery = None, /) -> Response: /container: ContainerDep,
+WARN Possible duplication (2x identical 4-line block, first at ./app/api/routers/inbox.py:114): request: Request, /container: ContainerDep, /store: ConversationStoreDep, /digits: str,
+WARN Possible duplication (2x identical 4-line block, first at ./app/api/routers/meta_webhooks.py:54): raise ApiError(400, "INVALID_PAYLOAD", "body is not valid JSON") from None /if not isinstance(payload, dict): /raise ApiError(400, "INVALID_PAYLOAD", "body must be a JSON object") /except ValueError:
+WARN Possible duplication (2x identical 4-line block, first at ./app/adapters/voice/in_memory.py:48): parsed = parse_payload(_Payload, payload) /if isinstance(parsed, Err): /return parsed /def normalize_end_of_call(self, payload: Mapping[str, Any]) -> EndOfCallResult:
+WARN SRP: possible god file (python) — ./app/services/voice_session.py: 176 lines, 16 methods (split by responsibility)
+WARN SRP: possible god file (python) — ./app/core/tenant_config.py: 304 lines, 18 methods (split by responsibility)
+WARN SRP: possible god file (python) — ./app/core/tenant_factories.py: 145 lines, 18 methods (split by responsibility)
+WARN SRP: possible god file (python) — ./app/domain/ports.py: 102 lines, 16 methods (split by responsibility)
+WARN OCP: 4-branch if/elif chain (python) — ./app/adapters/voice/selfhosted/processors.py (consider polymorphism or a dispatch dict)
+WARN LSP: 5 isinstance checks in one file (python) — ./app/services/booking_tools.py (suggests broken substitutability or type dispatch)
+WARN LSP: 3 isinstance checks in one file (python) — ./app/services/booking_service.py (suggests broken substitutability or type dispatch)
+WARN LSP: 7 isinstance checks in one file (python) — ./app/adapters/voice/selfhosted/processors.py (suggests broken substitutability or type dispatch)
+WARN LSP: 3 isinstance checks in one file (python) — ./app/adapters/calendar/staff_calendar.py (suggests broken substitutability or type dispatch)
+WARN LSP: 3 isinstance checks in one file (python) — ./app/adapters/calendar/http_client.py (suggests broken substitutability or type dispatch)
+WARN LSP: 3 isinstance checks in one file (python) — ./app/adapters/calendar/calendly.py (suggests broken substitutability or type dispatch)
+WARN Comments: comment restates the following line (./session-start-check.sh:25)
+WARN Comments: comment restates the following line (./session-start-check.sh:43)
+WARN Comments: comment restates the following line (./session-end-check.sh:14)
+WARN Comments: comment restates the following line (./session-end-check.sh:38)
+WARN Comments: commented-out code (./scripts/backup-sqlite.sh:6)
+WARN Naming: more than three parameters (_send) (./app/adapters/calendar/calcom.py:33)
+WARN Naming: more than three parameters (_attempt) (./app/adapters/calendar/http_client.py:83)
+WARN Naming: more than three parameters (__init__) (./app/adapters/calendar/staff_calendar.py:48)
+WARN Naming: more than three parameters (_fetch_slots) (./app/adapters/calendar/staff_calendar.py:66)
+WARN Naming: more than three parameters (request) (./app/adapters/calendar/staff_calendar.py:108)
+WARN Naming: more than three parameters (send_buttons) (./app/adapters/messaging/in_memory.py:41)
+WARN Naming: more than three parameters (send_list) (./app/adapters/messaging/in_memory.py:46)
+WARN Naming: more than three parameters (send_buttons) (./app/adapters/messaging/meta_cloud.py:68)
+WARN Naming: more than three parameters (send_list) (./app/adapters/messaging/meta_cloud.py:75)
+WARN Naming: more than three parameters (_post) (./app/adapters/messaging/meta_cloud.py:108)
+WARN Naming: more than three parameters (__init__) (./app/adapters/voice/selfhosted/llm.py:28)
+WARN Naming: more than three parameters () (./app/adapters/voice/selfhosted/llm.py:68)
+WARN Naming: more than three parameters (CallSession) (./app/adapters/voice/selfhosted/media_pipeline.py:96)
+WARN Naming: more than three parameters (CallFlow) (./app/adapters/voice/selfhosted/media_pipeline.py:97)
+WARN Naming: noise word in type name (CallProcessor) (./app/adapters/voice/selfhosted/processors.py:76)
+WARN Naming: more than three parameters (__init__) (./app/adapters/voice/selfhosted/processors.py:79)
+WARN Naming: more than three parameters (_speak) (./app/adapters/voice/selfhosted/processors.py:143)
+WARN Naming: noise word in type name (VadProcessor) (./app/adapters/voice/selfhosted/vad_processor.py:19)
+WARN Naming: more than three parameters (_ignore) (./app/adapters/voice/selfhosted/vad_processor.py:50)
+WARN Naming: more than three parameters (__init__) (./app/api/errors.py:12)
+WARN Naming: more than three parameters (_forms) (./app/api/inbox_pages.py:72)
+WARN Naming: more than three parameters () (./app/api/routers/admin/preview.py:24)
+WARN Naming: more than three parameters (datetime) (./app/api/routers/admin/preview.py:46)
+WARN Naming: more than three parameters (render_settings) (./app/api/routers/admin/settings_routes.py:60)
+WARN Naming: more than three parameters (_conversation_page) (./app/api/routers/inbox.py:132)
+WARN Naming: more than three parameters (InboundConversationService) (./app/api/routers/meta_webhooks.py:74)
+WARN Naming: more than three parameters (_check_signature) (./app/api/routers/twilio_webhooks.py:59)
+WARN Naming: more than three parameters (_check_signature) (./app/api/routers/twilio_webhooks.py:105)
+WARN Naming: more than three parameters (_serve) (./app/api/routers/voice_media.py:124)
+WARN Naming: more than three parameters (CallEnd) (./app/api/routers/voice_media.py:150)
+WARN Naming: more than three parameters (run_media_call) (./app/api/routers/voice_media.py:151)
+WARN Naming: single-character identifier (s) (./app/api/routers/voice_media.py:158)
+WARN Naming: more than three parameters (Factories) (./app/core/tenant_factories.py:136)
+WARN Naming: more than three parameters () (./app/core/tenant_loader.py:19)
+WARN Naming: more than three parameters (send_buttons) (./app/domain/ports.py:60)
+WARN Naming: more than three parameters (send_list) (./app/domain/ports.py:62)
+WARN Naming: more than three parameters (record_call) (./app/domain/ports.py:100)
+WARN Naming: more than three parameters (record_activity) (./app/repositories/conversation_store.py:63)
+WARN Naming: more than three parameters (LoggedMessage) (./app/repositories/conversation_store.py:113)
+WARN Naming: more than three parameters (record_onboarding) (./app/repositories/conversation_store.py:126)
+WARN Naming: more than three parameters (record_call) (./app/repositories/voice_usage.py:18)
+WARN Naming: more than three parameters (_add_seconds) (./app/repositories/voice_usage.py:36)
+WARN Naming: more than three parameters (record_followup) (./app/repositories/whatsapp_store.py:38)
+WARN Naming: more than three parameters (create_token) (./app/repositories/whatsapp_store.py:71)
+WARN Naming: more than three parameters (get_choice) (./app/repositories/whatsapp_store.py:84)
+WARN Naming: more than three parameters (_set_booked) (./app/repositories/whatsapp_store.py:98)
+WARN Naming: more than three parameters () (./app/services/admin_auth.py:68)
+WARN Naming: more than three parameters (_book) (./app/services/booking_tools.py:141)
+WARN Naming: more than three parameters (__init__) (./app/services/end_of_call.py:29)
+WARN Naming: more than three parameters (record_first_response) (./app/services/first_response.py:43)
+WARN Naming: more than three parameters (report_first_response) (./app/services/first_response.py:49)
+WARN Naming: more than three parameters (_quota_exhausted) (./app/services/followup.py:55)
+WARN Naming: more than three parameters (notify_owner_text) (./app/services/followup.py:62)
+WARN Naming: more than three parameters (record_followup) (./app/services/followup.py:77)
+WARN Naming: more than three parameters (reply) (./app/services/inbox.py:62)
+WARN Naming: more than three parameters (_payload) (./app/services/media_call.py:79)
+WARN Naming: more than three parameters (notify_owner_text) (./app/services/outbound.py:23)
+WARN Naming: more than three parameters (should_connect) (./app/services/selfhosted_inbound.py:27)
+WARN Naming: more than three parameters (handle) (./app/services/selfhosted_inbound.py:31)
+WARN Naming: more than three parameters (_row) (./app/services/slot_offer.py:59)
+WARN Naming: more than three parameters (create_token) (./app/services/slot_offer.py:61)
+WARN Naming: more than three parameters (select) (./app/services/whatsapp_booking.py:79)
+WARN Naming: more than three parameters (decline) (./app/services/whatsapp_booking.py:90)
+WARN Naming: more than three parameters (notify_owner_text) (./app/services/whatsapp_booking.py:122)
+WARN Naming: more than three parameters (_route) (./app/services/whatsapp_conversation.py:101)
+WARN Naming: more than three parameters (notify_owner_text) (./app/services/whatsapp_conversation.py:135)
+
+## Evidence: scenario-to-behavior spot check
+
+command: manual read of AC-003-04 and AC-004-03 vs tests/acceptance/test_s009_ac_003_ci_deploy.py:104 and tests/acceptance/test_s009_ac_004_sqlite_backup.py:103
+exit: 0
+at: 2026-11-27T13:18:20Z
+
+- AC-003-04 (every uses: is 40-char SHA; permissions contents: read, packages: write) — test regexes every `uses:` against `@[0-9a-f]{40}` and asserts permissions dict equality. Matches Given/When/Then. Real file confirmed: 5 uses: lines all SHA-pinned.
+- AC-004-03 (3 remote files, backup runs, 4 remain) — test seeds 3 files, runs backup, asserts rc 0 and listing length 4. Matches.
+
+## Mandatory orchestrator checks
+
+1. traceability-s009 — FAIL: AC-005-02 lacks an s009 test (above).
+2. Merged tests unchanged — PASS. `git diff origin/main --stat -- tests/` empty; all test changes are new untracked files (tests/acceptance/test_s009_*, tests/property/test_s009_deploy_properties.py, tests/unit/test_s009_deploy_secrets_unit.py, tests/support/{deploy,docker,serving}.py).
+3. No vendor-named variables in deploy files — PASS. Uppercase identifiers in .github/workflows/deploy.yml, config/deploy.yml, .kamal/secrets, scripts/*, .env.example, docs/runbooks/* grepped for twilio/meta/telnyx/aws/s3/b2/hetzner/cloudflare/ghcr/docker/kamal/openai/google/whatsapp/rclone etc. excluding RECEPTIONIST_/GITHUB_/RUNNER_: none. RECEPTIONIST_META_* are allowlisted Settings fields (app/core/config.py meta_verify_token, meta_app_secret). Old RECEPTIONIST_TWILIO_* / GOOGLE_* lines removed from .env.example.
+4. deploy.yml — PASS: actions SHA-pinned; top-level permissions contents: read, packages: write (as AC-003-04 requires); secrets only in env:/with: blocks, none in run: bodies; scripts/deploy-guard.sh writes configured=false and exits 0 when any of DEPLOY_HOST/DEPLOY_SSH_KEY/APP_DOMAIN/REGISTRY_HOST/REGISTRY_TOKEN unset and later steps gate on it; no git push or tag creation (image push to registry only; deploy job only on push to default branch).
+5. .env.example — PASS: every Settings field (webhook_secret, telephony_auth_token, meta_verify_token, meta_app_secret, public_base_url, voice_media_stream_url, database_url, tenants_dir, admin_session_secret, message_log_retention_days) present as RECEPTIONIST_* (some commented with default).
+6. Recorded limitations (from Coder, not verifiable here): no real VPS, Kamal, rclone or sqlite3 CLI exercised end to end; kamal-proxy WebSocket idle timeout only asserted from config/deploy.yml, not against a live proxy; registry push and deploy never run (no secrets).
+
+## No unaccounted behavior
+
+Finding: diff limited to Dockerfile, .dockerignore, config/deploy.yml, .kamal/secrets, deploy workflow, scripts (backup/restore/smoke/guard/deploy_secrets), runbook, .env.example, pyproject.toml, and s009 tests — all trace to tasks 001-006/009. No unaccounted logic found.
+
+## Raw log: full test suite
+
+command: uv run pytest
+exit: 0
+at: 2026-11-27T13:10:58Z
+
+........................................................................ [  7%]
+........................................................................ [ 15%]
+........................................................................ [ 22%]
+........................................................................ [ 30%]
+........................................................................ [ 38%]
+........................................................................ [ 45%]
+........................................................................ [ 53%]
+........................................................................ [ 60%]
+........................................................................ [ 68%]
+........................................................................ [ 76%]
+........................................................................ [ 83%]
+........................................................................ [ 91%]
+........................................................................ [ 98%]
+..........                                                               [100%]
+946 passed, 5 deselected in 348.20s (0:05:48)
+
+# Re-verification — attempt 2, phase 1 (scoped)
+
+Env: SPEC_LOOP_COUNT=1 SPEC_PHASE1_RETRIES=1 SPEC_PHASE2_RETRIES=0. Re-ran only: traceability-s009, full test suite, shellcheck. Other gates from attempt 1 still stand.
+
+## Verdict (attempt 2): PASS
+
+Failing gate IDs: none. `traceability-s009` is resolved at phase 1, attempt 2.
+
+## Evidence: scenario traceability (attempt 2)
+
+command: .standards/scripts/check-scenario-traceability.sh --spec 009-vps-deployment --json
+exit: 0
+at: 2026-11-27T13:39:05Z
+
+{"fails":[],"traced":59}
+
+command: for id in <59 scenario IDs from 20-acceptance>; do grep -rhoE "def test_s009_<id>_\w+" tests/ || echo MISSING $id; done
+exit: 0
+at: 2026-11-27T13:39:05Z
+
+(no MISSING lines — 59/59 have a test_s009_ test)
+AC-005-02 is now covered by:
+tests/acceptance/test_s009_ac_002_kamal_config.py:117:def test_s009_ac_005_02_proxy_redirects_http_to_https
+tests/acceptance/test_s009_ac_005_public_endpoints.py:148:def test_s009_ac_005_02_smoke_passes_when_http_redirects_to_https
+tests/acceptance/test_s009_ac_005_public_endpoints.py:156:def test_s009_ac_005_02_smoke_fails_when_http_does_not_redirect
+`git diff origin/main --stat -- tests/` is still empty: no merged test was changed.
+
+## Evidence: full test suite (attempt 2)
+
+command: uv run pytest
+exit: 0
+at: 2026-11-27T13:33:00Z
+Test-run hash: 74a8d8ade9c55f080a882e7f45ef5562db2faa2cc46a1c7cccf8dac115e95323
+
+SUMMARY: mode=run exit=0 signal=0 log_lines=15 log=/tmp/pipeline/009-verifier-suite-a2.log
+949 passed, 5 deselected in 348.05s (0:05:48)
+Count matches: 946 (attempt 1) + 3 new AC-005-02 tests = 949. 0 skipped.
+full log: §Raw log: full test suite (attempt 2)
+
+## Evidence: shellcheck (attempt 2)
+
+command: shellcheck scripts/*.sh
+exit: 0
+at: 2026-11-27T13:39:05Z
+
+(no output — clean)
+
+## Flags (not blocking)
+
+- AC-005-02 is only checked against config and a stub. The proxy test checks `ssl`/`ssl_redirect` in config/deploy.yml; it never contacts a live kamal-proxy, which adds to the limitations recorded in attempt 1. The smoke test stub answers 308 and the test checks that status, but not that the redirect target (Location) is the https URL.
+
+## Raw log: full test suite (attempt 2)
+
+command: uv run pytest
+exit: 0
+at: 2026-11-27T13:33:00Z
+
+........................................................................ [  7%]
+........................................................................ [ 15%]
+........................................................................ [ 22%]
+........................................................................ [ 30%]
+........................................................................ [ 37%]
+........................................................................ [ 45%]
+........................................................................ [ 53%]
+........................................................................ [ 60%]
+........................................................................ [ 68%]
+........................................................................ [ 75%]
+........................................................................ [ 83%]
+........................................................................ [ 91%]
+........................................................................ [ 98%]
+.............                                                            [100%]
+949 passed, 5 deselected in 348.05s (0:05:48)
