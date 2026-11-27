@@ -3,13 +3,14 @@ name = "receptionist-ai"
 version = "0.1.0"
 description = "Bilingual demo receptionist backend (voice, SMS, calendar — vendor-neutral adapters)"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "argon2-cffi>=25.1.0",
     "fastapi>=0.115.0",
     "httpx>=0.27.2",
     "itsdangerous>=2.2.0",
     "phonenumbers==9.0.44",
+    "pipecat-ai[deepgram,google,silero,websocket]==1.17.0",
     "pycountry>=26.2.16",
     "pydantic-settings>=2.5.0",
     "python-dotenv>=1.0.1",
@@ -45,8 +46,11 @@ entrypoint = "app.main:app"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q --strict-markers"
-markers = ["integration: exercises the HTTP surface with in-memory infrastructure"]
+addopts = "-q --strict-markers -m 'not e2e'"
+markers = [
+    "integration: exercises the HTTP surface with in-memory infrastructure",
+    "e2e: runs against real sandbox providers; excluded by default, skipped without credentials",
+]
 
 [tool.ruff]
 line-length = 100
@@ -66,7 +70,7 @@ max-complexity = 6
 
 [tool.mypy]
 strict = true
-python_version = "3.10"
+python_version = "3.11"
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
