@@ -28,8 +28,8 @@ ENV_NAME = re.compile(r"^[A-Z][A-Z0-9_]*$")
 # Every Settings field must be classified here; a new field forces a decision.
 SECRET_FIELDS = (
     "admin_session_secret",
-    "meta_app_secret",
-    "meta_verify_token",
+    "messaging_app_secret",
+    "messaging_verify_token",
     "telephony_auth_token",
     "webhook_secret",
 )

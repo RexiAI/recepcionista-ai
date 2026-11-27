@@ -63,5 +63,5 @@ def test_ac_009_03_access_token_env_still_required(tmp_path: Path) -> None:
 def test_ac_009_04_example_documents_the_global_secret() -> None:
     text = EXAMPLE.read_text(encoding="utf-8")
 
-    assert "RECEPTIONIST_META_APP_SECRET" in text
+    assert "RECEPTIONIST_MESSAGING_APP_SECRET" in text
     assert "app_secret_env" not in text

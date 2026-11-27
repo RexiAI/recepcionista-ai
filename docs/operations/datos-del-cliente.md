@@ -53,7 +53,7 @@ Alternativa más simple: **un número nuevo** solo para el recepcionista.
 ## 4. Calendario 🛠️ (spec 004)
 
 - [ ] Proveedor: **Cal.com** (cloud free) o **Calendly**. Booksy **no** se soporta (sin API pública — `docs/research/booking-providers.md §1`).
-- [ ] API key / token personal del cliente → se guarda en **variable de entorno**, nunca en YAML (p. ej. `CALCOM_API_KEY_ACME`).
+- [ ] API key / token personal del cliente → se guarda en **variable de entorno**, nunca en YAML (p. ej. `CALENDAR_API_KEY_ACME`).
 - [ ] Lista de **empleados reservables**: nombre + ID en el proveedor (→ `staff`).
 - [ ] Tipos de evento / servicios configurados en su calendario.
 - [ ] Limitaciones a avisar:
@@ -107,7 +107,7 @@ contact_mode: whatsapp_followup        # o: ai_voice (premium, requiere sección
 whatsapp:                               # obligatorio en ambos modos
   provider: meta_cloud
   phone_number_id: "000000000000000"    # único entre clientes
-  access_token_env: META_TOKEN_PELUQUERIA_LOLA
+  access_token_env: MESSAGING_ACCESS_TOKEN_PELUQUERIA_LOLA
   templates:
     missed_call: llamada_perdida_citas  # plantilla utility aprobada
 
@@ -118,7 +118,7 @@ whatsapp:                               # obligatorio en ambos modos
 
 calendar:
   provider: calcom                      # o calendly
-  api_key_env: CALCOM_API_KEY_PELUQUERIA_LOLA
+  api_key_env: CALENDAR_API_KEY_PELUQUERIA_LOLA
 
 staff:
   - name: Lola
@@ -136,8 +136,8 @@ slots:
 Y en `.env` del servidor:
 
 ```bash
-META_TOKEN_PELUQUERIA_LOLA=...
-CALCOM_API_KEY_PELUQUERIA_LOLA=...
+MESSAGING_ACCESS_TOKEN_PELUQUERIA_LOLA=...
+CALENDAR_API_KEY_PELUQUERIA_LOLA=...
 ```
 
 Relacionado: [`puesta-en-marcha.md`](puesta-en-marcha.md), [`casos-de-uso.md`](casos-de-uso.md).

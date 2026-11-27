@@ -41,7 +41,7 @@ flowchart LR
     subgraph Proveedores externos
         TW[Twilio<br/>número de voz]
         VA[Agente de voz Pipecat<br/>STT/LLM/TTS]
-        META[Meta WhatsApp<br/>Cloud API]
+        MSGP[Meta WhatsApp<br/>Cloud API]
         CAL[Cal.com / Calendly]
     end
     subgraph Tu VPS (Docker)
@@ -55,8 +55,8 @@ flowchart LR
 
     C -- llamada --> TW --> VA
     VA -- webhook HMAC --> API
-    C -- WhatsApp --> META -- webhook X-Hub-Signature-256 🛠️ --> API
-    API -- mensajes/plantillas 🛠️ --> META --> C
+    C -- WhatsApp --> MSGP -- webhook X-Hub-Signature-256 🛠️ --> API
+    API -- mensajes/plantillas 🛠️ --> MSGP --> C
     API -- huecos / reserva 🛠️004 --> CAL
     API -- resumen --> O
     CFG --> API
@@ -149,7 +149,7 @@ Ver datos a pedir en [`datos-del-cliente.md`](datos-del-cliente.md).
 | 1 | Recoger datos del negocio | Manual | Manual |
 | 2 | Elegir `contact_mode` (`ai_voice` / `whatsapp_followup`) | No existe (solo voz) | Campo YAML |
 | 3 | Crear fichero de configuración | Editar `.env` (un solo negocio) | Copiar `config/tenants/example.yml` → `config/tenants/<id>.yml` |
-| 4 | Secretos (API keys Cal.com/Calendly, token Meta) | — | Variables de entorno referenciadas por nombre (`api_key_env: CALCOM_API_KEY_ACME`); si falta ⇒ la app no arranca |
+| 4 | Secretos (API keys Cal.com/Calendly, token Meta) | — | Variables de entorno referenciadas por nombre (`api_key_env: CALENDAR_API_KEY_ACME`); si falta ⇒ la app no arranca |
 | 5 | Número de voz (solo `ai_voice`) | Comprar en Twilio, apuntar su webhook de voz a este servicio | Igual + poner `voice.phone_number` en YAML (único entre clientes) |
 | 6 | Número WhatsApp | — | Embedded Signup del cliente; anotar `whatsapp.phone_number_id` (único) |
 | 7 | Calendario | Solo en memoria (no real) | Cliente crea cuenta Cal.com/Calendly, da API key, IDs de empleados (`staff`) |
@@ -197,8 +197,8 @@ Referencia de todas las variables `RECEPTIONIST_*` (fuentes: `app/core/config.py
 | `RECEPTIONIST_TELEPHONY_AUTH_TOKEN` | Plataforma / `voice.selfhosted.telephony.auth_token_env` | Verifica `X-Twilio-Signature` (webhook de voz, `/dial-status`, handshake del media stream) | 503 `TELEPHONY_NOT_CONFIGURED` en `/v1/webhooks/twilio/voice` (números sin IA) y `/dial-status`; arranque falla (`TenantConfigError`) si el `auth_token_env` de un cliente la nombra |
 | `RECEPTIONIST_TELEPHONY_ACCOUNT_SID` | `voice.selfhosted.telephony.account_sid_env` | Cuenta del proveedor de telefonía | Arranque falla (`TenantConfigError`, `app/core/tenant_loader.py`) si algún cliente con `voice.selfhosted` la referencia |
 | `RECEPTIONIST_PUBLIC_BASE_URL` | Plataforma | Origen público contra el que firma Twilio | 503 `TELEPHONY_NOT_CONFIGURED` (mismos endpoints) |
-| `RECEPTIONIST_META_VERIFY_TOKEN` | Plataforma | Handshake de verificación del webhook de Meta | 503 `META_NOT_CONFIGURED` |
-| `RECEPTIONIST_META_APP_SECRET` | Plataforma | Firma de todos los webhooks entrantes de Meta | 503 `META_NOT_CONFIGURED` |
+| `RECEPTIONIST_MESSAGING_VERIFY_TOKEN` | Plataforma | Handshake de verificación del webhook de Meta | 503 `MESSAGING_NOT_CONFIGURED` |
+| `RECEPTIONIST_MESSAGING_APP_SECRET` | Plataforma | Firma de todos los webhooks entrantes de Meta | 503 `MESSAGING_NOT_CONFIGURED` |
 | `RECEPTIONIST_VOICE_MEDIA_STREAM_URL` | Plataforma | `wss://…` del servidor de media stream | Llamadas IA entrantes: 503 `MEDIA_STREAM_NOT_CONFIGURED`; handshake del media stream rechazado |
 | `RECEPTIONIST_STT_API_KEY` | `voice.selfhosted.stt.api_key_env` | Clave del STT (Deepgram) | Arranque falla (`TenantConfigError`, `app/core/tenant_loader.py`) si algún cliente con `voice.selfhosted` la referencia |
 | `RECEPTIONIST_LLM_API_KEY` | `voice.selfhosted.llm.api_key_env` | Clave del LLM (DeepSeek, o Groq) | Arranque falla (`TenantConfigError`, `app/core/tenant_loader.py`) si algún cliente con `voice.selfhosted` la referencia |
@@ -217,7 +217,7 @@ Variables por cliente con nombre libre (referenciadas vía `*_env` en el YAML): 
 | 005 | `display_format` solo acepta presets | Sustituir formatos libres por un preset |
 | 005 | `max_options` limitado a 1–10 | Ajustar valores fuera de rango |
 | 005 | Nueva `RECEPTIONIST_ADMIN_SESSION_SECRET` | Definirla si se usa el panel admin |
-| 007 | Nueva `RECEPTIONIST_META_APP_SECRET` (secreto de firma único de plataforma) | Definirla |
+| 007 | Nueva `RECEPTIONIST_MESSAGING_APP_SECRET` (secreto de firma único de plataforma) | Definirla |
 | 007 | Eliminado `whatsapp.app_secret_env` del YAML | Borrar la clave del YAML |
 | 007 | Nueva `RECEPTIONIST_MESSAGE_LOG_RETENTION_DAYS` (1–365, defecto 90) | Opcional |
 | 011 | La antigua variable de token específica de Twilio pasa a llamarse `RECEPTIONIST_TELEPHONY_AUTH_TOKEN` | Renombrar la variable |
@@ -231,3 +231,7 @@ Variables por cliente con nombre libre (referenciadas vía `*_env` en el YAML): 
 - **Fallo del TTS del aviso inicial**: si falla la locución del aviso (disclosure), se ignora lo que diga el llamante.
 - **Firma del handshake de Twilio Media Streams** no verificada contra Twilio real.
 - **Deepgram y Google TTS** nunca se han ejecutado contra los proveedores reales (solo pruebas con dobles).
+| 012 | La antigua variable de verificación de webhook específica de Meta pasa a llamarse `RECEPTIONIST_MESSAGING_VERIFY_TOKEN` | Renombrar la variable (secretos, `.env`, GitHub) |
+| 012 | La antigua variable de secreto de firma específica de Meta pasa a llamarse `RECEPTIONIST_MESSAGING_APP_SECRET` | Renombrar la variable (secretos, `.env`, GitHub) |
+| 012 | El antiguo código de error específico de Meta pasa a ser `MESSAGING_NOT_CONFIGURED` | Actualizar alertas/monitorización |
+| 012 | Nombres de ejemplo por cliente con rol (`CALENDAR_API_KEY_*`, `MESSAGING_ACCESS_TOKEN_*`) | Solo documentación; sus nombres reales son libres |

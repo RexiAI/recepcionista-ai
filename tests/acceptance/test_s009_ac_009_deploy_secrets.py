@@ -20,8 +20,8 @@ from tests.support.deploy import (
 
 PLATFORM = [
     "RECEPTIONIST_ADMIN_SESSION_SECRET",
-    "RECEPTIONIST_META_APP_SECRET",
-    "RECEPTIONIST_META_VERIFY_TOKEN",
+    "RECEPTIONIST_MESSAGING_APP_SECRET",
+    "RECEPTIONIST_MESSAGING_VERIFY_TOKEN",
     "RECEPTIONIST_TELEPHONY_AUTH_TOKEN",
     "RECEPTIONIST_WEBHOOK_SECRET",
 ]
@@ -177,7 +177,7 @@ def test_s009_ac_009_26_vendor_scan_detects_a_violation(tmp_path: Path) -> None:
 def test_s009_ac_009_27_canonical_settings_names_are_allowed(tmp_path: Path) -> None:
     artifact = tmp_path / ".env.example"
     artifact.write_text(
-        "RECEPTIONIST_META_APP_SECRET=\nSHA: ${GITHUB_SHA}\nRUNNER_TEMP=x\n", encoding="utf-8"
+        "RECEPTIONIST_MESSAGING_APP_SECRET=\nSHA: ${GITHUB_SHA}\nRUNNER_TEMP=x\n", encoding="utf-8"
     )
 
     assert vendor_violations([artifact]) == []
