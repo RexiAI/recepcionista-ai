@@ -34,3 +34,5 @@ Ran fresh via scripts/agent-test-summary.sh (log /tmp/pipeline/009-mutation-suit
 
 ## Follow-ups
 - Spec 012: rename remaining vendor-named config (`RECEPTIONIST_META_*`, `example.yml`).
+
+PR: https://github.com/RexiAI/recepcionista-ai/pull/21 (7 task commits + 1 record commit)
