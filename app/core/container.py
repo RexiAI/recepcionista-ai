@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from app.adapters.voice.in_memory import InMemoryVoicePlatform
+from app.adapters.voice.selfhosted.platform import SelfHostedVoicePlatform
 from app.core.config import Settings
 from app.core.tenant_config import TenantConfig
 from app.core.tenant_factories import default_factories
@@ -40,7 +41,7 @@ def build_container(
     """
     configs = tenants if tenants is not None else load_tenants()
     return Container(
-        voices={"in_memory": InMemoryVoicePlatform()},
+        voices={"in_memory": InMemoryVoicePlatform(), "selfhosted": SelfHostedVoicePlatform()},
         tenants=TenantRegistry.from_configs(configs, default_factories()),
         sessions=InMemoryCallSessionStore(),
         clock=lambda: datetime.now(tz=timezone.utc),

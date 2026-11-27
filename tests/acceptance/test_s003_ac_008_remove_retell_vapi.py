@@ -46,4 +46,4 @@ def test_ac_008_04_old_vapi_webhook_path_returns_404(tmp_path: Path) -> None:
 @pytest.mark.integration
 def test_ac_008_05_vendor_map_holds_only_in_memory(tmp_path: Path) -> None:
     with running_app(tmp_path) as rig:
-        assert set(rig.client.app.state.container.voices) == {"in_memory"}  # type: ignore[attr-defined]
+        assert set(rig.client.app.state.container.voices) == {"in_memory", "selfhosted"}  # type: ignore[attr-defined]

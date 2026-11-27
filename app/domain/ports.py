@@ -15,6 +15,7 @@ from app.domain.call_log import CallLogEntry
 from app.domain.caller import CallerDetails
 from app.domain.errors import CalendarError, SmsError, VoiceParseError
 from app.domain.events import EndOfCallEvent, Slot
+from app.domain.llm import LlmError, LlmReply
 from app.domain.messaging import Button, ListRow, MessagingError
 from app.domain.outcomes import CallResult
 from app.domain.result import Err, Ok
@@ -24,6 +25,7 @@ CalendarBookResult = Ok[str] | Err[CalendarError]
 SmsResult = Ok[None] | Err[SmsError]
 MessagingResult = Ok[None] | Err[MessagingError]
 EndOfCallResult = Ok[EndOfCallEvent] | Err[VoiceParseError]
+LlmResult = Ok[LlmReply] | Err[LlmError]
 
 
 class VoicePlatform(Protocol):
@@ -82,3 +84,19 @@ class CallSessionStore(Protocol):
     def save(self, call_id: str, result: CallResult) -> None: ...
 
     def get(self, call_id: str) -> CallResult | None: ...
+
+
+class LlmClient(Protocol):
+    """A conversation model that can call the booking tools."""
+
+    def build_request(self, messages: Sequence[Mapping[str, Any]]) -> dict[str, Any]: ...
+
+    def complete(self, messages: Sequence[Mapping[str, Any]]) -> LlmResult: ...
+
+
+class VoiceUsageStore(Protocol):
+    """Seconds of AI voice used per tenant and calendar month, counted once per call."""
+
+    def record_call(self, tenant_id: str, month: str, call_id: str, seconds: int) -> bool: ...
+
+    def used_seconds(self, tenant_id: str, month: str) -> int: ...
