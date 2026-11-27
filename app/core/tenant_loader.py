@@ -23,6 +23,7 @@ def load_tenants(directory: Path | None = None) -> dict[str, TenantConfig]:
     """Every ``*.yml`` tenant (except ``example.yml``) keyed by ``tenant_id``."""
     files = _tenant_files(directory or Path(os.environ.get(TENANTS_DIR_ENV, DEFAULT_TENANTS_DIR)))
     loaded = [(path, _load_file(path)) for path in files]
+    _check_voice_providers(loaded)
     _check_phone_numbers(loaded)
     _check_whatsapp_ids(loaded)
     return {config.tenant_id: config for _, config in loaded}
@@ -119,3 +120,20 @@ def _check_whatsapp_ids(loaded: list[tuple[Path, TenantConfig]]) -> None:
                 f"whatsapp.phone_number_id {ident!r} used by {seen[ident]} and {path}"
             )
         seen[ident] = path
+
+
+def _check_voice_providers(loaded: list[tuple[Path, TenantConfig]]) -> None:
+    """Reject an stt/tts provider no registry knows; the registries are the source of truth."""
+    from app.adapters.voice.selfhosted.media_pipeline import default_media_deps
+
+    deps = default_media_deps()
+    known = {"stt": deps.stt.names(), "tts": deps.tts.names()}
+    for path, config in loaded:
+        block = config.voice.selfhosted if config.voice else None
+        for role in known if block else ():
+            provider = getattr(block, role).provider
+            if provider not in known[role]:
+                raise TenantConfigError(
+                    f"{path}: voice.selfhosted.{role}.provider: provider {provider!r} "
+                    f"is not registered for {role}"
+                )
