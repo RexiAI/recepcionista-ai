@@ -1,0 +1,41 @@
+# Kamal 2 deploy config (.standards/docs/DEPLOYMENT.md §Backend: Kamal + VPS).
+# Hosts, domain and registry are role variables; nothing provider-specific is written here.
+service: recepcionista
+image: <%= ENV["REGISTRY_HOST"] %>/<%= ENV["IMAGE_NAME"] %>
+
+servers:
+  web:
+    - <%= ENV["DEPLOY_HOST"] %>
+
+registry:
+  server: <%= ENV["REGISTRY_HOST"] %>
+  username: <%= ENV["REGISTRY_USER"] %>
+  password:
+    - REGISTRY_TOKEN
+
+# The app binds no host port: ingress is the Kamal proxy only, so a second service
+# (spec 010 voice) can share the host.
+proxy:
+  ssl: true
+  # kamal-proxy redirects HTTP to HTTPS by default when SSL is on; stated explicitly on purpose.
+  ssl_redirect: true
+  host: <%= ENV["APP_DOMAIN"] %>
+  app_port: 8000
+  # A live call is a long-lived WebSocket; the proxy must never cut it (>= 1 hour).
+  response_timeout: 3600
+  healthcheck:
+    path: /health
+
+# In-flight calls get at least this many seconds before the old container stops.
+drain_timeout: 30
+
+volumes:
+  - /srv/recepcionista/tenants:/data/tenants:ro
+  - /srv/recepcionista/db:/data/db
+
+env:
+  clear:
+    RECEPTIONIST_PUBLIC_BASE_URL: https://<%= ENV["APP_DOMAIN"] %>
+    RECEPTIONIST_VOICE_MEDIA_STREAM_URL: wss://<%= ENV["APP_DOMAIN"] %>/v1/voice/media-stream
+  # Rendered from Settings secrets plus the tenant *_env references (scripts/deploy_secrets.py).
+  secret: <%= `uv run python scripts/deploy_secrets.py`.split.inspect %>
