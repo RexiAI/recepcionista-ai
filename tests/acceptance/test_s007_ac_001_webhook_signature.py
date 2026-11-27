@@ -54,7 +54,7 @@ def test_ac_001_04_malformed_header_rejected(tmp_path: Path) -> None:
 def test_ac_001_05_unconfigured_secret_fails_closed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.delenv("RECEPTIONIST_META_APP_SECRET", raising=False)
+    monkeypatch.delenv("RECEPTIONIST_MESSAGING_APP_SECRET", raising=False)
     with wa_app(tmp_path, app_secret=None) as rig:
         response = post_meta(rig.client, meta_payload(**TEXT))
 
@@ -65,9 +65,9 @@ def test_ac_001_05_unconfigured_secret_fails_closed(
 def test_ac_001_05b_secret_is_read_from_the_environment(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("RECEPTIONIST_META_APP_SECRET", "from-env")
+    monkeypatch.setenv("RECEPTIONIST_MESSAGING_APP_SECRET", "from-env")
 
-    assert Settings(_env_file=None).meta_app_secret == "from-env"
+    assert Settings(_env_file=None).messaging_app_secret == "from-env"
 
 
 def test_ac_001_06_signature_checked_before_tenant_lookup(

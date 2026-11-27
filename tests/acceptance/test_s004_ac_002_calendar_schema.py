@@ -25,7 +25,7 @@ def provider_data(provider: str, **calendar: Any) -> dict[str, Any]:
     staff = CAL_STAFF if provider == "calcom" else CLY_STAFF
     block: dict[str, Any] = {
         "provider": provider,
-        "api_key_env": "CALCOM_API_KEY_ACME",
+        "api_key_env": "CALENDAR_API_KEY_ACME",
         "booking_email_domain": "book.example.com",
     }
     block.update(calendar)

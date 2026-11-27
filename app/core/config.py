@@ -26,9 +26,9 @@ class Settings(BaseSettings):
 
     # Unset means the matching webhook answers 503 (fail closed), never open.
     telephony_auth_token: str | None = None
-    meta_verify_token: str | None = None
+    messaging_verify_token: str | None = None
     # The one platform-wide Meta App Secret every inbound webhook is signed with.
-    meta_app_secret: str | None = None
+    messaging_app_secret: str | None = None
     # The externally visible origin Twilio signed against, e.g. https://api.example.com
     public_base_url: str | None = None
 

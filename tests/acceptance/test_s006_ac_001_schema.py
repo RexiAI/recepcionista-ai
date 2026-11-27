@@ -87,7 +87,7 @@ def test_ac_001_06_example_documents_new_keys() -> None:
         "telephony:",
         "phone_number:",
         "access_token_env",
-        "RECEPTIONIST_META_APP_SECRET",
+        "RECEPTIONIST_MESSAGING_APP_SECRET",
         "missed_call_followup",
         "price_minor_units",
         "currency",

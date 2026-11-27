@@ -31,9 +31,9 @@ def verify(
     challenge: str = Query("", alias="hub.challenge"),
 ) -> Response:
     """Meta's subscription handshake."""
-    expected = settings.meta_verify_token
+    expected = settings.messaging_verify_token
     if not expected:
-        raise ApiError(503, "META_NOT_CONFIGURED", "meta verify token is not configured")
+        raise ApiError(503, "MESSAGING_NOT_CONFIGURED", "messaging verify token is not configured")
     if mode != "subscribe" or not compare_digest(token, expected):
         raise ApiError(403, "INVALID_VERIFY_TOKEN", "verification failed")
     return PlainTextResponse(challenge)
@@ -41,9 +41,9 @@ def verify(
 
 def _require_signature(raw: bytes, request: Request, settings: Settings) -> None:
     """Fail closed: 503 without the platform secret, 401 unless the raw body is signed with it."""
-    secret = settings.meta_app_secret
+    secret = settings.messaging_app_secret
     if not secret:
-        raise ApiError(503, "META_NOT_CONFIGURED", "meta app secret is not configured")
+        raise ApiError(503, "MESSAGING_NOT_CONFIGURED", "messaging app secret is not configured")
     if not valid_meta_signature(raw, secret, request.headers.get("x-hub-signature-256")):
         raise ApiError(401, "INVALID_SIGNATURE", "invalid signature")
 

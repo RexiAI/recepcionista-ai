@@ -202,8 +202,8 @@ def wa_app(
         database_url=f"sqlite:///{tmp_path / 'app.db'}",
         webhook_secret="s",
         telephony_auth_token=twilio_token,
-        meta_verify_token=verify_token,
-        meta_app_secret=app_secret,
+        messaging_verify_token=verify_token,
+        messaging_app_secret=app_secret,
         public_base_url=base_url,
     )
     engine = make_engine(settings.database_url)
