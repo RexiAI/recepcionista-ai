@@ -17,12 +17,12 @@ calendar:
   #
   # Cal.com block (staff entries then need a numeric event_type_id, e.g. "12345"):
   #   provider: calcom
-  #   api_key_env: CALCOM_API_KEY_EXAMPLE
+  #   api_key_env: CALENDAR_API_KEY_EXAMPLE
   #   booking_email_domain: book.example.com   # lowercase hostname; customers book as <digits>@<domain>
   #
   # Calendly block (staff entries then need event_type_id "https://api.calendly.com/event_types/<ID>"):
   #   provider: calendly
-  #   api_key_env: CALENDLY_PAT_EXAMPLE
+  #   api_key_env: CALENDAR_API_KEY_EXAMPLE
   #   booking_email_domain: book.example.com
   #   Calendly Free allows one event type, so multi-staff tenants need a paid Calendly plan.
 
@@ -32,11 +32,11 @@ whatsapp:                     # required for every tenant
   templates:                  # template name -> provider template name
     missed_call: missed_call_v1
     # missed_call_followup: missed_call_v1   # required for meta_cloud; approved Meta template with a quick-reply button
-  # access_token_env: WHATSAPP_TOKEN_EXAMPLE   # NAME of the env var holding the Meta access token; required for meta_cloud
+  # access_token_env: MESSAGING_ACCESS_TOKEN_EXAMPLE   # NAME of the env var holding the Meta access token; required for meta_cloud
   #
   # Global (not per-tenant) env settings for the webhooks: RECEPTIONIST_TELEPHONY_AUTH_TOKEN,
-  # RECEPTIONIST_META_VERIFY_TOKEN, RECEPTIONIST_PUBLIC_BASE_URL. Unset => that webhook answers 503.
-  # The Meta webhook signature secret is the platform env var RECEPTIONIST_META_APP_SECRET
+  # RECEPTIONIST_MESSAGING_VERIFY_TOKEN, RECEPTIONIST_PUBLIC_BASE_URL. Unset => that webhook answers 503.
+  # The Meta webhook signature secret is the platform env var RECEPTIONIST_MESSAGING_APP_SECRET
   # (one for all tenants, never per tenant). Unset or empty => POST /v1/webhooks/meta answers 503.
 
 handoff:                      # optional; what happens after the customer picks "Otro"
