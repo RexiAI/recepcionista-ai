@@ -44,3 +44,5 @@ result: 853 passed, 5 deselected (own re-run; reuse check returned RERUN exit-no
   - Twilio Media Streams signature scheme unverified live;
   - Deepgram and Google providers never run live.
 - **Docs added:** ADR 0001–0003, `docs/operations/` (incl. puesta-en-marcha).
+
+PR: https://github.com/RexiAI/recepcionista-ai/pull/19 (10 task commits + docs commit + 1 record commit)
