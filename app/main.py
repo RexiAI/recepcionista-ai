@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -12,6 +13,7 @@ from starlette.middleware.base import RequestResponseEndpoint
 
 from app.api.errors import register_exception_handlers
 from app.api.routers import (
+    admin,
     calls,
     health,
     inbox,
@@ -24,7 +26,9 @@ from app.core.config import Settings, load_settings
 from app.core.container import Container, build_container
 from app.core.db import engine_for
 from app.core.logging import configure_logging, new_trace_id, set_trace_id
+from app.domain.errors import TenantConfigError
 from app.repositories.conversation_store import ConversationStore
+from app.services.admin_auth import SESSION_KEY_VAR, AdminAuth
 from app.services.retention import PURGE_INTERVAL_SECONDS, RetentionService, purge_loop
 
 
@@ -61,6 +65,18 @@ async def _trace_id_middleware(request: Request, call_next: RequestResponseEndpo
     return await call_next(request)
 
 
+def _admin_auth(config: Settings, adapters: Container) -> AdminAuth:
+    """Fail closed: a tenant with an admin block needs the session secret to start."""
+    secret = config.admin_session_secret
+    if not secret:
+        if any(t.config.admin for t in adapters.tenants.all()):
+            raise TenantConfigError(
+                f"{SESSION_KEY_VAR} must be set: a tenant enables the admin page"
+            )
+        secret = secrets.token_hex(32)  # no admin tenant: sessions can never be issued anyway
+    return AdminAuth(secret, adapters.clock)
+
+
 def create_app(settings: Settings | None = None, container: Container | None = None) -> FastAPI:
     """Build an app. Tests pass their own settings and adapters."""
     config = settings if settings is not None else load_settings()
@@ -69,6 +85,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     app = FastAPI(title="receptionist-ai", version="0.1.0", lifespan=_lifespan)
     app.state.settings = config
     app.state.container = adapters
+    app.state.admin_auth = _admin_auth(config, adapters)
 
     app.middleware("http")(_trace_id_middleware)
     register_exception_handlers(app)
@@ -79,6 +96,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     app.include_router(twilio_webhooks.router)
     app.include_router(meta_webhooks.router)
     app.include_router(inbox.router)
+    app.include_router(admin.router)
     return app
 
 

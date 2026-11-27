@@ -76,7 +76,7 @@ def test_registry_routes_each_identifier_to_exactly_its_tenant(
 
 @given(
     tenant_id=TENANT_ID,
-    max_options=st.integers(min_value=1, max_value=20),
+    max_options=st.integers(min_value=1, max_value=10),
     length=st.integers(min_value=5, max_value=480),
     horizon=st.integers(min_value=1, max_value=60),
 )
@@ -87,7 +87,7 @@ def test_schema_round_trips_through_dump_and_yaml(
         "max_options": max_options,
         "slot_length_minutes": length,
         "booking_horizon_days": horizon,
-        "display_format": "%H:%M",
+        "display_format": "preset:es",
     }
     config = make_tenant(tenant_id=tenant_id, slots=slots)
     dumped = config.model_dump(mode="json")

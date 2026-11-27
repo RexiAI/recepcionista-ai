@@ -14,11 +14,10 @@ from app.domain.events import Slot
 from app.domain.message_catalog import messages_for
 from app.domain.messaging import MAX_LIST_ROWS, ListRow
 from app.domain.result import Err, Ok
+from app.domain.slot_format import ROW_TITLE_LIMIT, format_slot
 from app.domain.whatsapp import SLOT_PREFIX, FlowOutcome
 from app.repositories.whatsapp_store import WhatsappStore
 from app.services.outbound import log_failed_send
-
-ROW_TITLE_LIMIT = 24
 
 
 class SlotOfferService:
@@ -48,7 +47,7 @@ class SlotOfferService:
         now = self._clock()
         end = now + timedelta(days=config.slots.booking_horizon_days)
         found: list[tuple[StaffMember, Slot]] = []
-        for staff in config.staff:
+        for staff in (m for m in config.staff if m.visible):
             listed = tenant.calendar.list_free_slots(now, end, staff.provider_id)
             if isinstance(listed, Err):
                 return listed
@@ -60,6 +59,9 @@ class SlotOfferService:
     def _row(self, tenant: TenantContainer, phone: str, staff: StaffMember, slot: Slot) -> ListRow:
         config = tenant.config
         token = self._store.create_token(config.tenant_id, phone, staff.provider_id, slot.start)
-        local = slot.start.astimezone(ZoneInfo(config.timezone))
-        title = local.strftime(config.slots.display_format)[:ROW_TITLE_LIMIT]
+        zone = ZoneInfo(config.timezone)
+        shown = format_slot(
+            config.slots.display_format, staff.name, slot.start, config.locale, zone
+        )
+        title = shown[:ROW_TITLE_LIMIT]
         return ListRow(SLOT_PREFIX + token, title, staff.name)

@@ -16,7 +16,7 @@ from app.domain.errors import TenantConfigError
 TENANTS_DIR_ENV = "RECEPTIONIST_TENANTS_DIR"
 DEFAULT_TENANTS_DIR = "config/tenants"
 EXAMPLE_FILE = "example.yml"
-_ENV_SECTIONS = ("calendar", "whatsapp", "voice")
+_ENV_SECTIONS = ("calendar", "whatsapp", "voice", "admin")
 
 
 def load_tenants(directory: Path | None = None) -> dict[str, TenantConfig]:

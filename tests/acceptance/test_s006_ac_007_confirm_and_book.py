@@ -32,7 +32,7 @@ def test_ac_007_01_confirmation_prompt(wa: WaRig) -> None:
     sent = wa.messaging.messages[-1]
     assert sent.kind == "buttons"
     assert [b.title for b in sent.buttons] == ["Sí", "No"]
-    for part in ("02/12 10:00", "Peluquería Sol", "Ana", "¿Contamos contigo?"):
+    for part in ("Ana 10:00 02/12/2026", "Peluquería Sol", "Ana", "¿Contamos contigo?"):
         assert part in sent.body
     assert "EUR" not in sent.body and "Precio" not in sent.body
 

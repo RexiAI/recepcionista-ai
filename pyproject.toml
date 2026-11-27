@@ -5,13 +5,16 @@ description = "Bilingual demo receptionist backend (voice, SMS, calendar — ven
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
+    "argon2-cffi>=25.1.0",
     "fastapi>=0.115.0",
     "httpx>=0.27.2",
+    "itsdangerous>=2.2.0",
     "phonenumbers==9.0.44",
     "pycountry>=26.2.16",
     "pydantic-settings>=2.5.0",
     "python-dotenv>=1.0.1",
     "pyyaml>=6.0.4",
+    "ruamel-yaml>=0.19.1",
     "sqlmodel>=0.0.22",
     "uvicorn>=0.32.0",
 ]
