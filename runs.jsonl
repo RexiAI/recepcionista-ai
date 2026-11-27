@@ -19,3 +19,4 @@
 {"specSlug":"010-selfhosted-voice","gatesFailed":[],"warnings":["post-pr-ci round 1: Build & Release and Docker Build & Push skipped (push-only)"],"durationSec":180,"outcome":"pass","runId":"f76de27e-56a2-43ff-9575-0e9b50bf9deb","loopCount":1,"phase1Retries":0,"phase2Retries":0}
 {"specSlug":"011-voice-media-pipeline","gatesFailed":["traceability","test-suite","env-docs"],"warnings":98,"durationSec":300,"outcome":"fail","runId":"78fbdb5a-ac77-4462-9ac5-e24846ebcc6d","loopCount":0,"phase1Retries":0,"phase2Retries":0}
 {"specSlug":"011-voice-media-pipeline","gatesFailed":[],"warnings":98,"durationSec":200,"outcome":"pass","runId":"77fbfb47-70da-43ab-9462-9d9a85c61615","loopCount":1,"phase1Retries":1,"phase2Retries":0}
+{"specSlug":"011-voice-media-pipeline","gatesFailed":[],"warnings":1,"durationSec":120,"outcome":"pass","runId":"40666bf3-033c-4c46-9e8c-23bbb0b38b00","loopCount":2,"phase1Retries":1,"phase2Retries":0}
