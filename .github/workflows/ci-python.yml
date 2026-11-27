@@ -65,12 +65,14 @@ jobs:
       # — --locked fails when uv.lock is out of date, the uv analogue of
       # `npm ci` / `cargo --locked` (uv.lock is committed, SKILL.md §Build System).
       - run: uv sync --locked --all-extras --dev
-      # tests/unit + app/ per the SKILL.md §Project Structure layout. No
-      # passWithNoTests-style tolerance: unit tests are required at every tier
-      # (docs/CONFORMANCE_TIERS.md), a missing suite must fail loudly, and a
+      # Full suite (tests/unit, tests/acceptance, tests/property) per
+      # [tool.pytest.ini_options] testpaths; addopts there excludes the `e2e`
+      # marker, which runs only in its own scheduled lane. Job name kept as
+      # "Unit Tests" so any required-check reference stays valid. Coverage is
+      # measured over the whole suite. No passWithNoTests-style tolerance: a
       # coverage floor computed over zero tests would be a false pass (the
       # ADR 0006 D5 zero-file rule).
-      - run: uv run pytest tests/unit --cov=app --cov-report=term --cov-report=xml --cov-fail-under="$COVERAGE_FLOOR"
+      - run: uv run pytest --cov=app --cov-report=term --cov-report=xml --cov-fail-under="$COVERAGE_FLOOR"
 
   lint:
     name: Lint & Format
@@ -141,6 +143,9 @@ jobs:
       # Tolerant idiom from ci-{go,node,java}.yml: contract tests are a
       # multi-service-tier gate (docs/CONFORMANCE_TIERS.md), so absence is not
       # a failure. Setup reference: ci/templates/pact-python.yml.
+      # This repo is single-service (mvp tier) with no tests/pact yet, so this
+      # check is an intentional no-op; kept so a required-check reference to
+      # "Contract Tests" never goes missing.
       - run: uv run pytest tests/pact 2>/dev/null || echo "No contract tests configured"
         env:
           PACT_BROKER_URL: ${{ secrets.PACT_BROKER_URL }}
@@ -159,16 +164,11 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked --all-extras --dev
-      # The npm `--if-present` equivalent: an honest no-op when the child has
-      # no integration suite yet, while real failures still fail (no
-      # `2>/dev/null ||` swallowing — cf. the honest-skip gate in
-      # ci-react-native.yml's eas-build job).
-      - run: |
-          if [ -d tests/integration ]; then
-            uv run pytest tests/integration
-          else
-            echo "No integration tests configured"
-          fi
+      # This repo has no tests/integration folder: integration tests are
+      # tagged with the `integration` marker (HTTP surface + in-memory infra)
+      # and live under tests/unit and tests/acceptance. Select them by marker
+      # so this check runs real tests; they also run in "Unit Tests".
+      - run: uv run pytest -m 'integration and not e2e'
 
   deploy:
     name: Build & Release
