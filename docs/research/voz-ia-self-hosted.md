@@ -795,3 +795,29 @@ excedente es real, no si el plan es generoso.
 - Hetzner GPU (GEX): https://www.hetzner.com/dedicated-rootserver/matrix-gpu/
 - Runpod: https://www.runpod.io/pricing
 - Tipo de cambio: https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR
+
+## Verificación spec 010
+
+Verificación de los hechos no confirmados que la spec 010 necesita. Fecha de la verificación: 2026-11-27.
+
+### DeepSeek: identificador de modelo
+
+- Modelo DeepSeek: `deepseek-flash`
+- Fuente oficial: https://api-docs.deepseek.com/quick_start/pricing (nota (1): «Use `deepseek-flash` as the model name»; los nombres antiguos `deepseek-v4-flash` siguen aceptándose pero están retirados).
+- Fecha de verificación del modelo: 2026-11-27
+- Desactivar el modo pensamiento (activo por defecto): `{"thinking": {"type": "disabled"}}` en el cuerpo de la petición OpenAI-compatible. Fuente: https://api-docs.deepseek.com/guides/thinking_mode/
+
+### DeepSeek: TTFT medido
+
+- Método: 24 peticiones de streaming reales a `https://api.deepseek.com/chat/completions` (`deepseek-flash`, `thinking` desactivado, `max_tokens` 40, prompt de recepcionista de ~30 tokens, sin tools), una tras otra, medido de «petición enviada» a «primer chunk con contenido» con `time.perf_counter`.
+- Desde una estación de trabajo de desarrollo (no desde el VPS de producción; la red añade o resta latencia respecto al VPS).
+- TTFT p50: 507 ms
+- TTFT p95: 752 ms (rango nearest-rank; mínimo 377 ms, máximo 889 ms)
+- Tamaño de muestra: 24
+- Fecha de medición: 2026-11-27
+- Una primera pasada de 24 peticiones el mismo día dio p50 576 ms y p95 771 ms (misma configuración); se repitió solo para corregir el método del percentil. Ambas están por debajo del umbral de 800 ms de p95, así que Groq sigue siendo solo el plan de reserva (documentado en `config/tenants/example.yml`). Hay que volver a medir desde el VPS real antes de comprometerse con el SLA de latencia.
+
+### Twilio: minuto entrante en número español
+
+- Twilio entrante ES: NO PUBLICADO. La columna «To receive calls» de la página de precios de España está vacía (solo figura «Local calls $0.0178 / min» para llamar, y «Local numbers $5.50 / mo»). Fuente consultada: https://www.twilio.com/en-us/voice/pricing/es el 2026-11-27.
+- Consecuencia: sigue sin haber precio entrante verificado para ES; los cálculos que usan 0,0085 $/min (tarifa de EE. UU.) siguen siendo un proxy ❓.
