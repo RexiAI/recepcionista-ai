@@ -32,3 +32,5 @@ none — no BLOCK occurred. Verifier PASS at attempt 1 (phase 1, 0 retries; SPEC
 - Real media pipeline is out of scope for this spec → spec 011.
 - DeepSeek TTFT measured on a workstation, not the VPS: p50 507 ms / p95 752 ms.
 - Follow-up: rename `test_s010_ac_001_03_slow_ttft_documents_the_groq_option` and `test_s010_ac_004_03_no_provider_branching_in_selection` — their IDs have no scenario in `20-acceptance/` (Verifier WARN, naming).
+
+PR: https://github.com/RexiAI/recepcionista-ai/pull/18 (9 task commits + chore bump + test marker + 1 record commit)
