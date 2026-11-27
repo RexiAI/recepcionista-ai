@@ -102,3 +102,42 @@ at: 2026-11-27T22:11:32Z
 969 passed, 5 deselected in 361.28s (0:06:01)
 
 Telemetry: appended to runs.jsonl (outcome pass), exit 0.
+
+## Post-PR CI check — round 1 (phase 2, attempt 1 of max 3)
+
+PR: https://github.com/RexiAI/recepcionista-ai/pull/22 — head 9400a13bb3b0d9953b442a4bbb9d3e3a66be5af7
+
+### Evidence: post-PR CI checks
+
+command: gh pr checks 22 --repo RexiAI/recepcionista-ai --watch ; gh pr checks 22 --repo RexiAI/recepcionista-ai --json name,state,bucket,workflow,link
+exit: 1 (watch: at least one check failed; all terminal, none pending)
+at: 2026-11-27T22:27:04Z
+
+| Workflow | Check | Bucket |
+|---|---|---|
+| CI | Lint & Format | pass |
+| CI | Typecheck | pass |
+| CI | Security Scan | pass |
+| CI | Unit Tests | **fail** |
+| CI | Contract Tests / Integration Tests / Build & Release / Docker Build & Push | skipping (downstream of Unit Tests) |
+| Security scans | security / CodeQL SAST | pass |
+| Security scans | security / Trivy Filesystem Scan | pass |
+| Deploy | Build image | pass |
+| Deploy | Deploy with Kamal | skipping (PR event — no real deploy) |
+
+command: gh run list --repo RexiAI/recepcionista-ai --commit 9400a13bb3b0d9953b442a4bbb9d3e3a66be5af7 --json databaseId,workflowName,status,conclusion,event
+exit: 0
+
+Deploy 46076008282 completed/success (pull_request); Security scans 46076008524 completed/success; CI 46076008188 completed/failure. No zero-job / startup_failure runs.
+
+Failing check IDs (gh api .../commits/9400a13.../check-runs, conclusion==failure): 140763807210 (Unit Tests).
+
+Last log excerpt (gh run view 46076008188 --log-failed):
+
+    FAILED tests/acceptance/test_s009_ac_001_dockerfile.py::test_s009_ac_001_04_no_tenant_files_or_env_files_baked_in - shutil.Error: ... '/home/runner/work/recepcionista-ai/recepcionista-ai/.opencode/commands' ... [Errno 2] No such file or directory (also .opencode/agents, .opencode/skills)
+    FAILED tests/acceptance/test_s009_ac_002_kamal_config.py::test_s009_ac_002_04_no_committed_secret_values_or_ip_literals - FileNotFoundError: [Errno 2] No such file or directory: '.../.standards/scripts/check-no-hardcoded-secrets.sh'
+    2 failed, 967 passed, 5 deselected in 330.74s
+
+Diagnosis: CI checkout lacks the `.standards` submodule, so `.opencode/{commands,agents,skills}` symlinks dangle and `.standards/scripts/check-no-hardcoded-secrets.sh` is absent. Not caused by spec 012 (no s009 test or Dockerfile/Kamal file touched in those paths): main CI run 46072150436 (head 2f2dfd4) fails with the identical 2 tests. Fix target: CI workflow checkout (submodules) or the two s009 tests' handling of missing submodule — route via orchestrator, out of this spec's rename scope.
+
+**Round 1 verdict: FAIL** — failing gate: post-pr-ci (Unit Tests, check-run 140763807210). Pre-existing on main; not green.

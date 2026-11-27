@@ -215,3 +215,18 @@ def test_s012_ac_012_17_old_names_absent_outside_history() -> None:
             hits.append(name)
 
     assert hits == []
+
+
+def test_s012_ci_checkout_fetches_standards_submodule() -> None:
+    workflow = yaml.safe_load(_text(".github/workflows/ci-python.yml"))
+    missing = []
+    for job_name, job in workflow["jobs"].items():
+        steps = job.get("steps", [])
+        if not any("pytest" in str(step.get("run", "")) for step in steps):
+            continue
+        for step in steps:
+            if str(step.get("uses", "")).startswith("actions/checkout@"):
+                if step.get("with", {}).get("submodules") not in (True, "true", "recursive"):
+                    missing.append(job_name)
+
+    assert missing == []
