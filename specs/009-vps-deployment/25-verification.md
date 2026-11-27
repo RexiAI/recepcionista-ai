@@ -291,3 +291,51 @@ at: 2026-11-27T13:33:00Z
 ........................................................................ [ 98%]
 .............                                                            [100%]
 949 passed, 5 deselected in 348.05s (0:05:48)
+
+# Post-PR CI check — round 1 (phase 2)
+
+PR: https://github.com/RexiAI/recepcionista-ai/pull/21, head 87eff9fa1fd848b499e7907d1b8db0339e5fe7c3.
+Env: SPEC_LOOP_COUNT=2 SPEC_PHASE1_RETRIES=1 SPEC_PHASE2_RETRIES=0. Waited until every check finished (`gh pr checks --watch`); none left pending.
+
+## Verdict (round 1): FAIL
+
+Failing check IDs: 140542745145 (Deploy / Build image, run 46009982456).
+
+command: gh pr checks 21 --repo RexiAI/recepcionista-ai --json name,state,bucket,workflow,link
+exit: 0
+at: 2026-11-27T13:48:28Z
+
+| Check | Workflow | bucket |
+|---|---|---|
+| Lint & Format | CI | pass |
+| Typecheck | CI | pass |
+| Unit Tests | CI | pass |
+| Contract Tests | CI | pass |
+| Integration Tests | CI | pass |
+| Security Scan | CI | pass |
+| Docker Build & Push | CI | skipping |
+| Build & Release | CI | skipping |
+| security / CodeQL SAST | Security scans | pass |
+| security / Trivy Filesystem Scan | Security scans | pass |
+| Build image | Deploy | **fail** |
+| Deploy with Kamal | Deploy | skipping |
+
+command: gh run list --repo RexiAI/recepcionista-ai --commit 87eff9fa1fd848b499e7907d1b8db0339e5fe7c3 --json databaseId,name,status,conclusion,event
+exit: 0
+at: 2026-11-27T13:48:28Z
+
+Security scans 46009983768 completed/success; Deploy 46009982456 completed/failure; CI 46009982136 completed/success. All 3 runs came from pull_request, and none failed at startup or had zero jobs.
+
+command: gh run view 46009982456 --repo RexiAI/recepcionista-ai --log-failed
+exit: 0
+at: 2026-11-27T13:48:28Z
+
+Last log excerpt:
+[command]/usr/bin/docker buildx build --build-arg PYTHON_VERSION=3.12 ... --tag /rexiai/recepcionista-ai:81cfc08951b38adec8b2bab4a7dced4dd37c0123 ...
+ERROR: failed to build: invalid tag "/rexiai/recepcionista-ai:81cfc08951b38adec8b2bab4a7dced4dd37c0123": invalid reference format
+##[error]buildx failed with: ERROR: failed to build: invalid tag ... invalid reference format
+
+Failure reason: in .github/workflows/deploy.yml the build-push step sets `tags: ${{ secrets.REGISTRY_HOST }}/${{ steps.inputs.outputs.image }}:${{ github.sha }}`. On a PR (and in any repo without the secret) REGISTRY_HOST is empty, so the tag starts with "/" and buildx rejects it. The workflow promises to stay green when secrets are absent (AC-003 / deploy-guard), but the image build still uses the unset secret. Route to the Coder: the build tag must not depend on REGISTRY_HOST when the guard reports configured=false (e.g. use a local tag in that case), plus a test that fails today. Note: the tag SHA 81cfc08… is the PR merge ref, not the head commit.
+
+Real deploy on PR: none attempted. "Deploy with Kamal" was SKIPPED because the job's condition requires event == push on the default branch. "Log in to the registry" was skipped, and push=false on pull_request.
+

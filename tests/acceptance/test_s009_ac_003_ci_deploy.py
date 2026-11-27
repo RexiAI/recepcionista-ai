@@ -123,3 +123,14 @@ def test_s009_ac_009_08_python_comes_from_python_version_file() -> None:
     assert all(s["with"]["python-version-file"] == ".python-version" for s in setup)
     assert "$(cat .python-version)" in text
     assert not re.search(r"python-version:|PYTHON_VERSION=\d|\b3\.1\d\b", text)
+
+
+def test_s009_build_tag_never_depends_on_registry_secret_unless_configured() -> None:
+    build_step = next(s for s in steps("build") if "build-push-action" in str(s.get("uses", "")))
+    tags = str(build_step["with"]["tags"])
+    registry_branch, _, local_branch = tags.partition("||")
+
+    assert "steps.guard.outputs.configured == 'true'" in registry_branch
+    assert "secrets.REGISTRY_HOST" in registry_branch
+    assert local_branch and "secrets." not in local_branch
+    assert "github.sha" in local_branch

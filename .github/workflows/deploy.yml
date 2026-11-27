@@ -51,7 +51,8 @@ jobs:
           context: .
           push: ${{ github.event_name == 'push' && steps.guard.outputs.configured == 'true' }}
           build-args: PYTHON_VERSION=${{ steps.inputs.outputs.python }}
-          tags: ${{ secrets.REGISTRY_HOST }}/${{ steps.inputs.outputs.image }}:${{ github.sha }}
+          # Registry-qualified tag only when configured; PRs and unconfigured repos build a local tag.
+          tags: ${{ steps.guard.outputs.configured == 'true' && format('{0}/{1}:{2}', secrets.REGISTRY_HOST, steps.inputs.outputs.image, github.sha) || format('{0}:{1}', steps.inputs.outputs.image, github.sha) }}
 
   deploy:
     name: Deploy with Kamal
