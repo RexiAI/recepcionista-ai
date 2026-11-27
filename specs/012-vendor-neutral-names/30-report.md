@@ -37,3 +37,4 @@ Success: no issues found in 126 source files
 - **Pre-existing mypy errors**: 6 mypy errors in test files exist on main (not introduced here); `mypy app` is clean. Follow-up spec proposed.
 - **Pre-existing WARN**: 2 design-principles WARNs in `app/api/routers/meta_webhooks.py` (duplicated 4-line block line 54; >3 params line 74) on untouched lines; left as is.
 - **Out-of-scope follow-ups (not fixed)**: `TWILIO_SAMPLE_RATE`, `META_PREFIX`, test-stub `CALCOM_*` / `TWILIO_TOKEN` names, `whatsapp:` YAML key.
+PR: https://github.com/RexiAI/recepcionista-ai/pull/22 (5 commits)
