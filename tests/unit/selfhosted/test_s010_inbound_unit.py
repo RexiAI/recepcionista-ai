@@ -20,11 +20,11 @@ def test_s010_unset_media_stream_url_fails_closed(tmp_path: Path) -> None:
 
 def test_s010_missing_tenant_twilio_token_env_fails_closed(tmp_path: Path) -> None:
     with sh_app(tmp_path) as rig:
-        saved = os.environ.pop("S010_TWILIO_AUTH_TOKEN")
+        saved = os.environ.pop("S010_TELEPHONY_AUTH_TOKEN")
         try:
             response = inbound(rig)
         finally:
-            os.environ["S010_TWILIO_AUTH_TOKEN"] = saved
+            os.environ["S010_TELEPHONY_AUTH_TOKEN"] = saved
 
     assert response.status_code == 503  # type: ignore[attr-defined]
 

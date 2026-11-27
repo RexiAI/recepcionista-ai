@@ -91,7 +91,7 @@ def test_s010_unset_llm_key_env_is_a_config_error() -> None:
     with pytest.raises(TenantConfigError) as caught:
         default_llm_registry().build(sh_config())
 
-    assert "S010_DEEPSEEK_KEY" in str(caught.value)
+    assert "S010_LLM_API_KEY" in str(caught.value)
 
 
 def test_s010_tenant_without_selfhosted_block_has_no_llm() -> None:

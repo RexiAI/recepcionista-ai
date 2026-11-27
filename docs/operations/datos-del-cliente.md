@@ -21,7 +21,7 @@
 ## 2. Teléfono y WhatsApp
 
 - [ ] **Plan elegido** (`contact_mode`):
-  - `ai_voice` (premium): la IA contesta las llamadas. Requiere número de voz (Twilio) conectado a Retell/Vapi.
+  - `ai_voice` (premium): la IA contesta las llamadas. Requiere número de voz (Twilio) conectado al agente de voz autoalojado (Pipecat).
   - `whatsapp_followup`: si nadie coge la llamada, el cliente recibe un WhatsApp con huecos.
   - Son excluyentes. En ambos casos se necesita WhatsApp (el flujo entrante de la spec 007 aplica a los dos). Fuente: `specs/003-tenant-yaml-config/00-informal.md`.
 - [ ] Número de voz:
@@ -84,7 +84,7 @@ Fuente: `specs/005-admin-page/00-informal.md`. Ojo: el título de fila de una li
 ## 7. Consentimiento y aspectos legales
 
 - [ ] **Aviso de IA y grabación** al inicio de cada llamada (✅ ya implementado, bilingüe; Florida exige consentimiento de todas las partes — `docs/changes/001-bilingual-demo-receptionist.md`). Para España/UE: requisitos concretos de aviso de grabación ❓ por verificar con asesoría.
-- [ ] **RGPD (clientes UE)**: el negocio es responsable del tratamiento y tú encargado; firmar **contrato de encargo de tratamiento** (art. 28 RGPD) ❓ texto por preparar con asesoría. Subencargados a declarar: Retell/Vapi, Twilio, Meta, Cal.com/Calendly, proveedor del VPS.
+- [ ] **RGPD (clientes UE)**: el negocio es responsable del tratamiento y tú encargado; firmar **contrato de encargo de tratamiento** (art. 28 RGPD) ❓ texto por preparar con asesoría. Subencargados a declarar: Deepgram, Google (TTS), DeepSeek, Twilio, Meta, Cal.com/Calendly, proveedor del VPS.
 - [ ] Base legal para enviar WhatsApp tras una llamada perdida (plantilla iniciada por la empresa) ❓ por verificar con asesoría (opt-in exigido por Meta y por normativa local).
 - [ ] Texto de privacidad a enlazar en mensajes ❓ por preparar.
 - [ ] Llamadas salientes: **no** se hacen (riesgo TCPA, `docs/changes/001-...md`).
@@ -112,9 +112,9 @@ whatsapp:                               # obligatorio en ambos modos
     missed_call: llamada_perdida_citas  # plantilla utility aprobada
 
 # voice:                                # solo si contact_mode: ai_voice
-#   provider: retell                    # o vapi
+#   provider: selfhosted
 #   phone_number: "+34910000000"        # E.164, único entre clientes
-#   api_key_env: RETELL_API_KEY
+#   selfhosted: ...                     # ver config/tenants/example.yml
 
 calendar:
   provider: calcom                      # o calendly

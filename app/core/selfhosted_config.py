@@ -9,9 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from app.core.env_names import EnvName, NonEmpty
 
 TelephonyVendor = Literal["twilio"]
-SttVendor = Literal["deepgram"]
 LlmVendor = Literal["deepseek", "groq"]
-TtsVendor = Literal["google"]
 SPOKEN_LANGUAGES = frozenset({"es", "en"})
 DEFAULT_FIRST_RESPONSE_BUDGET_MS = 1500
 
@@ -26,8 +24,10 @@ class TelephonyBlock(_Strict):
     auth_token_env: EnvName
 
 
+# STT and TTS vendor names are checked against the provider registries at tenant load
+# (a new vendor is one ``register`` call), not frozen into a Literal.
 class SttBlock(_Strict):
-    provider: SttVendor
+    provider: NonEmpty
     model: NonEmpty
     api_key_env: EnvName
 
@@ -39,7 +39,7 @@ class LlmBlock(_Strict):
 
 
 class TtsBlock(_Strict):
-    provider: TtsVendor
+    provider: NonEmpty
     voices: dict[str, NonEmpty]
     credentials_env: EnvName
 

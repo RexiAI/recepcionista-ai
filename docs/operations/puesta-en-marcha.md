@@ -15,8 +15,7 @@
 | Pieza | Estado | Fuente |
 |---|---|---|
 | Backend FastAPI con `/`, `/health`, `/v1/calls/{call_id}/outcome`, webhook de voz HMAC `/v1/webhooks/voice/{vendor}/end-of-call`, `/v1/reports/cost` | ✅ | `README.md` |
-| Adaptador de voz Retell (live) | ✅ | `README.md` |
-| Adaptador de voz Vapi | ✅ solo stub (normaliza payloads, no conectado a tráfico real) | `README.md` |
+| Agente de voz autoalojado (Pipecat: Deepgram STT / DeepSeek LLM / Google TTS) | ✅ código; ❓ no probado contra proveedores reales | `docs/adr/0001-pipecat-voice-pipeline.md` |
 | Calendario y SMS | ✅ solo adaptadores **en memoria** (`app/adapters/calendar/in_memory.py`, `app/adapters/sms/in_memory.py`). No hay adaptador Google Calendar ni Twilio real en `app/adapters/` | árbol de `app/adapters/` |
 | Configuración | ✅ un único `.env` plano (`RECEPTIONIST_*`), un solo negocio | `.env.example` |
 | Detección de emergencias bilingüe (IA + palabras clave) | ✅ | `docs/changes/002-bilingual-emergency-keywords.md` |
@@ -28,7 +27,7 @@
 | E2E con sandboxes reales + wiki | 🛠️ spec 008 | `specs/008-e2e-and-wiki/00-informal.md` |
 | Booksy | ❌ no se implementa (sin API pública) | `docs/research/booking-providers.md §1` |
 
-**Conclusión honesta:** hoy el producto es una **demo de un solo negocio** con voz Retell. No puedes dar de alta varios clientes reales hasta que estén 003 (multi-tenant), 004 (calendario real) y, para WhatsApp, 006/007.
+**Conclusión honesta:** hoy el producto es una **demo de un solo negocio** con voz autoalojada (Pipecat). No puedes dar de alta varios clientes reales hasta que estén 003 (multi-tenant), 004 (calendario real) y, para WhatsApp, 006/007.
 
 ---
 
@@ -41,7 +40,7 @@ flowchart LR
     end
     subgraph Proveedores externos
         TW[Twilio<br/>número de voz]
-        VA[Retell / Vapi<br/>agente de voz IA]
+        VA[Agente de voz Pipecat<br/>STT/LLM/TTS]
         META[Meta WhatsApp<br/>Cloud API]
         CAL[Cal.com / Calendly]
     end
@@ -75,9 +74,9 @@ Enrutado de cliente (🛠️ 003): por `voice.phone_number` (E.164) para voz y p
 | Servicio | Para qué | Notas | Fuente |
 |---|---|---|---|
 | **VPS + Docker** | Alojar el backend | Recomendado por los estándares: Kamal, Dokku o SSH+Compose sobre VPS | `.standards/docs/DEPLOYMENT.md §Production Deployment` |
-| **Dominio + TLS** | URL pública HTTPS para webhooks de Retell/Vapi y Meta | TLS por Let's Encrypt (Kamal/Dokku/certbot) | `.standards/docs/DEPLOYMENT.md` |
+| **Dominio + TLS** | URL pública HTTPS para webhooks de Twilio y Meta, y `wss://` del media stream | TLS por Let's Encrypt (Kamal/Dokku/certbot) | `.standards/docs/DEPLOYMENT.md` |
 | **Meta Business Portfolio + app con caso de uso WhatsApp** 🛠️ | WhatsApp Cloud API directa (decisión spec 003) | Como Tech Provider: **verificación de empresa** + **App Review** con vídeos. Alta de clientes por **Embedded Signup v4** (v2/v3 obsoletas desde 2026-10-15) | https://developers.facebook.com/documentation/business-messaging/whatsapp/solution-providers/get-started-for-tech-providers.md · `docs/research/booking-providers.md §4` |
-| **Retell AI** (o Vapi) | Agente de voz IA (plan `ai_voice`) | Pago por uso, $10 de crédito gratis | https://www.retellai.com/pricing |
+| **Deepgram / Google TTS / DeepSeek** | STT, TTS y LLM del agente de voz (plan `ai_voice`) | Pago por uso por API | `docs/research/voz-ia-self-hosted.md` |
 | **Twilio** | Número de teléfono para voz y SMS al dueño | — | `docs/changes/001-bilingual-demo-receptionist.md` |
 | **Cal.com cloud (free)** o **Calendly** 🛠️ | Calendario donde se crean las citas | Normalmente es cuenta **del cliente**, no tuya (ver `datos-del-cliente.md`) | `specs/004-calendar-providers/00-informal.md` |
 
@@ -99,14 +98,9 @@ Todas las cifras en USD salvo indicación. Lo que no tiene fuente es ❓.
 
 | Concepto | Coste | Fuente |
 |---|---|---|
-| Retell, agente de voz | $0.07–$0.31 / min (ejemplo de la calculadora: $0.11/min) | https://www.retellai.com/pricing |
-| Retell, infraestructura de voz | $0.055 / min (incluido en lo anterior) | https://www.retellai.com/pricing |
-| Telefonía vía Retell/Twilio (EE. UU.) | $0.015 / min; sin cargo con SIP/telefonía propia | https://www.retellai.com/pricing |
-| Número de teléfono Retell | $2.00 / mes (sin cargo con número propio) | https://www.retellai.com/pricing |
-| Concurrencia | 20 llamadas simultáneas gratis; $8/concurrencia/mes extra | https://www.retellai.com/pricing |
+| Voz autoalojada híbrida (STT/TTS API + DeepSeek) | ~0,0223 €/min a volumen objetivo (Retell como referencia: 0,1067 €/min) | `docs/research/voz-ia-self-hosted.md` §0 |
 | Número Twilio propio (305/786 Miami, o España) | ❓ por verificar | — |
 | SMS Twilio al dueño | ❓ por verificar | — |
-| Vapi | ❓ por verificar | — |
 | WhatsApp (también aplica: el flujo entrante 007 es para ambos modos) | ver 4.3 | — |
 
 Coste real por minuto: el propio sistema lo mide con `GET /v1/reports/cost` o `uv run python -m app.cli report` (✅, `README.md`).
@@ -142,7 +136,7 @@ Coste real por minuto: el propio sistema lo mide con `GET /v1/reports/cost` o `u
 5. Comprobar `GET /health` en producción.
 6. 🛠️ Crear app de Meta con WhatsApp, verificar empresa, superar App Review (vídeos: envío de mensaje y gestión de plantillas). Fuente: URL Tech Provider de §3. **Es el paso más lento**; plazo ❓.
 7. 🛠️ Crear y enviar a aprobación las plantillas de WhatsApp (categoría *utility* para el aviso de llamada perdida). Máximo 100 plantillas/hora por cuenta (`docs/research/booking-providers.md §4`).
-8. Cuenta Retell: crear agente bilingüe, apuntar su webhook a `https://<dominio>/v1/webhooks/voice/retell/end-of-call` con el secreto HMAC.
+8. Claves de Deepgram, Google TTS y DeepSeek en `RECEPTIONIST_STT_API_KEY`, `RECEPTIONIST_TTS_CREDENTIALS`, `RECEPTIONIST_LLM_API_KEY`; definir `RECEPTIONIST_VOICE_MEDIA_STREAM_URL`.
 
 ---
 
@@ -156,7 +150,7 @@ Ver datos a pedir en [`datos-del-cliente.md`](datos-del-cliente.md).
 | 2 | Elegir `contact_mode` (`ai_voice` / `whatsapp_followup`) | No existe (solo voz) | Campo YAML |
 | 3 | Crear fichero de configuración | Editar `.env` (un solo negocio) | Copiar `config/tenants/example.yml` → `config/tenants/<id>.yml` |
 | 4 | Secretos (API keys Cal.com/Calendly, token Meta) | — | Variables de entorno referenciadas por nombre (`api_key_env: CALCOM_API_KEY_ACME`); si falta ⇒ la app no arranca |
-| 5 | Número de voz (solo `ai_voice`) | Comprar en Twilio, conectar a Retell | Igual + poner `voice.phone_number` en YAML (único entre clientes) |
+| 5 | Número de voz (solo `ai_voice`) | Comprar en Twilio, apuntar su webhook de voz a este servicio | Igual + poner `voice.phone_number` en YAML (único entre clientes) |
 | 6 | Número WhatsApp | — | Embedded Signup del cliente; anotar `whatsapp.phone_number_id` (único) |
 | 7 | Calendario | Solo en memoria (no real) | Cliente crea cuenta Cal.com/Calendly, da API key, IDs de empleados (`staff`) |
 | 8 | Formato de huecos | — | Página admin (005) con presets por país |
@@ -170,7 +164,7 @@ Estimaciones propias, **no medidas** (❓ por validar con el primer cliente real
 
 | Tarea | Estimación |
 |---|---|
-| Despliegue inicial (VPS, dominio, TLS, Retell) | ~1 día |
+| Despliegue inicial (VPS, dominio, TLS, voz) | ~1 día |
 | Verificación Meta + App Review | depende de Meta; plazo ❓ |
 | Alta de un cliente `ai_voice` (tras 003/004) | ~2–4 h (número, agente, YAML, prueba) |
 | Alta de un cliente `whatsapp_followup` (tras 003/004/006) | ~1–2 h, más lo que tarde la migración del número WhatsApp |
@@ -191,3 +185,49 @@ Estimaciones propias, **no medidas** (❓ por validar con el primer cliente real
 | Documentación de flujos | Estos documentos | GitHub Wiki desde `docs/wiki/` (008) |
 
 Relacionado: [`datos-del-cliente.md`](datos-del-cliente.md), [`casos-de-uso.md`](casos-de-uso.md), `docs/research/booking-providers.md`.
+
+
+## Variables de entorno
+
+Referencia de todas las variables `RECEPTIONIST_*` (fuentes: `app/core/config.py`, `config/tenants/example.yml`). Nunca se escriben valores en el YAML; el YAML solo guarda el *nombre* de la variable (`*_env`).
+
+| Variable | Ámbito | Uso | Si falta |
+|---|---|---|---|
+| `RECEPTIONIST_WEBHOOK_SECRET` | Plataforma | Autentica los webhooks genéricos (`app/api/security.py`) | 503 `WEBHOOK_SECRET_NOT_CONFIGURED` |
+| `RECEPTIONIST_TELEPHONY_AUTH_TOKEN` | Plataforma / `voice.selfhosted.telephony.auth_token_env` | Verifica `X-Twilio-Signature` (webhook de voz, `/dial-status`, handshake del media stream) | 503 `TELEPHONY_NOT_CONFIGURED` en `/v1/webhooks/twilio/voice` (números sin IA) y `/dial-status`; arranque falla (`TenantConfigError`) si el `auth_token_env` de un cliente la nombra |
+| `RECEPTIONIST_TELEPHONY_ACCOUNT_SID` | `voice.selfhosted.telephony.account_sid_env` | Cuenta del proveedor de telefonía | Arranque falla (`TenantConfigError`, `app/core/tenant_loader.py`) si algún cliente con `voice.selfhosted` la referencia |
+| `RECEPTIONIST_PUBLIC_BASE_URL` | Plataforma | Origen público contra el que firma Twilio | 503 `TELEPHONY_NOT_CONFIGURED` (mismos endpoints) |
+| `RECEPTIONIST_META_VERIFY_TOKEN` | Plataforma | Handshake de verificación del webhook de Meta | 503 `META_NOT_CONFIGURED` |
+| `RECEPTIONIST_META_APP_SECRET` | Plataforma | Firma de todos los webhooks entrantes de Meta | 503 `META_NOT_CONFIGURED` |
+| `RECEPTIONIST_VOICE_MEDIA_STREAM_URL` | Plataforma | `wss://…` del servidor de media stream | Llamadas IA entrantes: 503 `MEDIA_STREAM_NOT_CONFIGURED`; handshake del media stream rechazado |
+| `RECEPTIONIST_STT_API_KEY` | `voice.selfhosted.stt.api_key_env` | Clave del STT (Deepgram) | Arranque falla (`TenantConfigError`, `app/core/tenant_loader.py`) si algún cliente con `voice.selfhosted` la referencia |
+| `RECEPTIONIST_LLM_API_KEY` | `voice.selfhosted.llm.api_key_env` | Clave del LLM (DeepSeek, o Groq) | Arranque falla (`TenantConfigError`, `app/core/tenant_loader.py`) si algún cliente con `voice.selfhosted` la referencia |
+| `RECEPTIONIST_TTS_CREDENTIALS` | `voice.selfhosted.tts.credentials_env` | Credenciales del TTS (Google) | Arranque falla (`TenantConfigError`, `app/core/tenant_loader.py`) si algún cliente con `voice.selfhosted` la referencia |
+| `RECEPTIONIST_DATABASE_URL` | Plataforma | Base de datos | Valor por defecto `sqlite:///./receptionist.db` |
+| `RECEPTIONIST_TENANTS_DIR` | Plataforma | Carpeta de YAML de clientes | Valor por defecto `config/tenants` |
+| `RECEPTIONIST_ADMIN_SESSION_SECRET` | Plataforma | Firma la cookie de sesión del panel admin | Arranque falla (`TenantConfigError`, `app/main.py`) si algún cliente tiene bloque `admin` |
+| `RECEPTIONIST_MESSAGE_LOG_RETENTION_DAYS` | Plataforma | Días de retención del registro de mensajes (entero 1–365) | Valor por defecto 90 |
+
+Variables por cliente con nombre libre (referenciadas vía `*_env` en el YAML): `calendar.api_key_env`, `whatsapp.access_token_env`, `admin.password_hash_env`, `voice.api_key_env`. Cualquier `*_env` que apunte a una variable vacía o ausente hace fallar el arranque (`_check_env_refs`, `app/core/tenant_loader.py`).
+
+## Cambios incompatibles
+
+| Spec | Cambio | Acción del operador |
+|---|---|---|
+| 005 | `display_format` solo acepta presets | Sustituir formatos libres por un preset |
+| 005 | `max_options` limitado a 1–10 | Ajustar valores fuera de rango |
+| 005 | Nueva `RECEPTIONIST_ADMIN_SESSION_SECRET` | Definirla si se usa el panel admin |
+| 007 | Nueva `RECEPTIONIST_META_APP_SECRET` (secreto de firma único de plataforma) | Definirla |
+| 007 | Eliminado `whatsapp.app_secret_env` del YAML | Borrar la clave del YAML |
+| 007 | Nueva `RECEPTIONIST_MESSAGE_LOG_RETENTION_DAYS` (1–365, defecto 90) | Opcional |
+| 011 | La antigua variable de token específica de Twilio pasa a llamarse `RECEPTIONIST_TELEPHONY_AUTH_TOKEN` | Renombrar la variable |
+| 011 | El antiguo código de error específico de Twilio pasa a ser `TELEPHONY_NOT_CONFIGURED` | Actualizar alertas/monitorización |
+| 011 | Nueva `RECEPTIONIST_VOICE_MEDIA_STREAM_URL` | Definirla para voz IA |
+| 011 | Python ≥ 3.11 obligatorio | Actualizar el host (ver `docs/adr/0002-python-311-floor.md`) |
+
+## Limitaciones conocidas de la voz
+
+- **Sin barge-in mientras el LLM piensa**: si el llamante habla durante la generación, no interrumpe la respuesta.
+- **Fallo del TTS del aviso inicial**: si falla la locución del aviso (disclosure), se ignora lo que diga el llamante.
+- **Firma del handshake de Twilio Media Streams** no verificada contra Twilio real.
+- **Deepgram y Google TTS** nunca se han ejecutado contra los proveedores reales (solo pruebas con dobles).

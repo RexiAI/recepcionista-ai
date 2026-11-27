@@ -27,7 +27,7 @@ Hoy: aviso bilingüe IA + grabación, el agente recoge datos, ofrece huecos, res
 sequenceDiagram
     actor C as Cliente
     participant T as Twilio (número)
-    participant V as Retell / Vapi
+    participant V as Agente de voz (Pipecat)
     participant A as Backend
     participant K as Calendario
     actor D as Dueño
@@ -170,7 +170,7 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
-    participant P as Retell / Meta
+    participant P as Twilio / Meta
     participant A as Backend
     P->>A: Webhook con número / phone_number_id no configurado
     A->>A: Busca tenant (sin fallback a "default")
@@ -189,7 +189,7 @@ Al arrancar: números/IDs duplicados entre tenants, YAML inválido, claves desco
 ```mermaid
 sequenceDiagram
     actor C as Cliente
-    participant V as Retell
+    participant V as Agente de voz (Pipecat)
     participant A as Backend
     participant K as Calendario
     actor D as Dueño

@@ -201,7 +201,7 @@ def wa_app(
         _env_file=None,
         database_url=f"sqlite:///{tmp_path / 'app.db'}",
         webhook_secret="s",
-        twilio_auth_token=twilio_token,
+        telephony_auth_token=twilio_token,
         meta_verify_token=verify_token,
         meta_app_secret=app_secret,
         public_base_url=base_url,

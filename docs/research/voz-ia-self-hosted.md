@@ -821,3 +821,9 @@ Verificación de los hechos no confirmados que la spec 010 necesita. Fecha de la
 
 - Twilio entrante ES: NO PUBLICADO. La columna «To receive calls» de la página de precios de España está vacía (solo figura «Local calls $0.0178 / min» para llamar, y «Local numbers $5.50 / mo»). Fuente consultada: https://www.twilio.com/en-us/voice/pricing/es el 2026-11-27.
 - Consecuencia: sigue sin haber precio entrante verificado para ES; los cálculos que usan 0,0085 $/min (tarifa de EE. UU.) siguen siendo un proxy ❓.
+
+## Verificación spec 011 — Pipecat
+
+Dependencia fijada: `pipecat-ai==1.17.0` con los extras `deepgram`, `google`, `silero` y `websocket`
+(ningún otro proveedor). Licencia: `BSD-2-Clause` (metadato `License-Expression` del paquete). Fecha de
+comprobación: 2026-11-27. `pipecat-ai` 1.17.0 exige Python >= 3.11, por lo que el proyecto sube su mínimo a 3.11.
