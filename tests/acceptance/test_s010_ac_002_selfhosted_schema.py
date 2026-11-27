@@ -85,7 +85,7 @@ def test_s010_ac_002_10_unset_secret_env_var_fails_startup(
 ) -> None:
     for name, value in SECRET_ENV.items():
         monkeypatch.setenv(name, value)
-    monkeypatch.delenv("S010_DEEPSEEK_KEY")
+    monkeypatch.delenv("S010_LLM_API_KEY")
     path = tmp_path / "sh.yml"
     path.write_text(yaml.safe_dump(clone(sh_data())), encoding="utf-8")
 
@@ -95,7 +95,7 @@ def test_s010_ac_002_10_unset_secret_env_var_fails_startup(
     message = str(caught.value)
     assert "sh.yml" in message
     assert "voice.selfhosted.llm.api_key_env" in message
-    assert "S010_DEEPSEEK_KEY" in message
+    assert "S010_LLM_API_KEY" in message
     assert "deepseek-secret-value" not in message
 
 

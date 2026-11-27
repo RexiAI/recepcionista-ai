@@ -43,7 +43,7 @@ def test_s010_ac_004_02_groq_selected_from_yaml() -> None:
 
 def with_selfhosted_llm(provider: str) -> dict[str, object]:
     data = with_selfhosted("llm.provider", provider)
-    data["voice"]["selfhosted"]["llm"]["api_key_env"] = "S010_GROQ_KEY"
+    data["voice"]["selfhosted"]["llm"]["api_key_env"] = "S010_LLM_FALLBACK_API_KEY"
     data["voice"]["selfhosted"]["llm"]["model"] = "llama-3.3-70b-versatile"
     return {"voice": data["voice"]}
 

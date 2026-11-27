@@ -34,7 +34,7 @@ whatsapp:                     # required for every tenant
     # missed_call_followup: missed_call_v1   # required for meta_cloud; approved Meta template with a quick-reply button
   # access_token_env: WHATSAPP_TOKEN_EXAMPLE   # NAME of the env var holding the Meta access token; required for meta_cloud
   #
-  # Global (not per-tenant) env settings for the webhooks: RECEPTIONIST_TWILIO_AUTH_TOKEN,
+  # Global (not per-tenant) env settings for the webhooks: RECEPTIONIST_TELEPHONY_AUTH_TOKEN,
   # RECEPTIONIST_META_VERIFY_TOKEN, RECEPTIONIST_PUBLIC_BASE_URL. Unset => that webhook answers 503.
   # The Meta webhook signature secret is the platform env var RECEPTIONIST_META_APP_SECRET
   # (one for all tenants, never per tenant). Unset or empty => POST /v1/webhooks/meta answers 503.
@@ -61,24 +61,24 @@ voice:                        # required when contact_mode is ai_voice
   selfhosted:                 # required exactly when provider is selfhosted (spec 010); secrets only via *_env names
     telephony:
       provider: twilio        # twilio (Zadarma/SIP is not supported)
-      account_sid_env: TWILIO_ACCOUNT_SID_EXAMPLE
-      auth_token_env: TWILIO_AUTH_TOKEN_EXAMPLE   # also verifies X-Twilio-Signature on the inbound webhook
+      account_sid_env: RECEPTIONIST_TELEPHONY_ACCOUNT_SID
+      auth_token_env: RECEPTIONIST_TELEPHONY_AUTH_TOKEN   # also verifies X-Twilio-Signature on the inbound webhook
     stt:
       provider: deepgram
       model: nova-3
-      api_key_env: DEEPGRAM_API_KEY_EXAMPLE
+      api_key_env: RECEPTIONIST_STT_API_KEY
     llm:
       provider: deepseek      # deepseek | groq — switching is a YAML-only change
       model: deepseek-flash   # verified in docs/research/voz-ia-self-hosted.md §Verificación spec 010
-      api_key_env: DEEPSEEK_API_KEY_EXAMPLE
+      api_key_env: RECEPTIONIST_LLM_API_KEY
       # Fallback if DeepSeek time-to-first-token is too slow from your VPS (measured p95 was 752 ms from a
-      # workstation): provider: groq, model: <a Groq tool-calling model id>, api_key_env: GROQ_API_KEY_EXAMPLE
+      # workstation): provider: groq, model: <a Groq tool-calling model id>, api_key_env: RECEPTIONIST_LLM_API_KEY
     tts:
       provider: google
       voices:                 # exactly the keys es and en
         es: es-ES-Neural2-A
         en: en-US-Neural2-C
-      credentials_env: GOOGLE_TTS_CREDENTIALS_EXAMPLE
+      credentials_env: RECEPTIONIST_TTS_CREDENTIALS
     first_response_budget_ms: 1500   # integer >= 1; a slower first reply is logged as a WARNING
   #
   # The inbound Twilio webhook is POST /v1/webhooks/twilio/voice on the voice.phone_number; set the platform env

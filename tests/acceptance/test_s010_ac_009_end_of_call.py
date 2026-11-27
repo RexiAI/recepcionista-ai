@@ -123,7 +123,7 @@ def deepseek_over_mock() -> DeepSeekClient:
     assert config.voice is not None and config.voice.selfhosted is not None
     return DeepSeekClient(
         config.voice.selfhosted.llm,
-        SECRET_ENV["S010_DEEPSEEK_KEY"],
+        SECRET_ENV["S010_LLM_API_KEY"],
         httpx.Client(transport=transport),
     )
 
