@@ -66,12 +66,21 @@ def _validate(path: Path, data: Mapping[str, Any]) -> TenantConfig:
         raise TenantConfigError(f"{path}: {key}: {first['msg']}") from exc
 
 
+def _flatten_env(prefix: str, node: Mapping[str, Any]) -> Iterator[tuple[str, str]]:
+    """Every ``*_env`` string under ``node``, keyed by its dotted path (nested blocks included)."""
+    for name, value in node.items():
+        path = f"{prefix}.{name}" if prefix else name
+        if isinstance(value, Mapping):
+            yield from _flatten_env(path, value)
+        elif name.endswith("_env") and value:
+            yield path, value
+
+
 def _env_refs(config: TenantConfig) -> Iterator[tuple[str, str, str]]:
     for section in _ENV_SECTIONS:
         block = getattr(config, section)
-        for field_name, value in (block.model_dump() if block else {}).items():
-            if field_name.endswith("_env") and value:
-                yield section, field_name, value
+        for field_name, value in _flatten_env("", block.model_dump() if block else {}):
+            yield section, field_name, value
 
 
 def _check_env_refs(path: Path, config: TenantConfig) -> None:

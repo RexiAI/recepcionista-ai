@@ -19,13 +19,15 @@ from pydantic import (
 )
 from pydantic_core import InitErrorDetails
 
+from app.core.env_names import EnvName, NonEmpty
+from app.core.selfhosted_config import SelfHostedSettings
 from app.domain.e164 import E164_PATTERN
 from app.domain.phones import is_valid_for_country
 from app.domain.slot_format import validate_display_format
 
 CalendarProvider = Literal["in_memory", "calcom", "calendly"]
 MessagingProvider = Literal["in_memory", "meta_cloud"]
-VoiceProvider = Literal["in_memory"]
+VoiceProvider = Literal["in_memory", "selfhosted"]
 CALENDAR_PROVIDERS: tuple[str, ...] = get_args(CalendarProvider)
 MESSAGING_PROVIDERS: tuple[str, ...] = get_args(MessagingProvider)
 VOICE_PROVIDERS: tuple[str, ...] = get_args(VoiceProvider)
@@ -34,10 +36,7 @@ FOLLOWUP_TEMPLATE = "missed_call_followup"
 ContactMode = Literal["ai_voice", "whatsapp_followup"]
 PlanId = Literal["es_whatsapp_30", "es_whatsapp_voice_60", "us_premium_600"]
 
-# A secret is only ever referenced by the *name* of an env var, never held here.
-EnvName = Annotated[str, StringConstraints(pattern=r"^[A-Z][A-Z0-9_]*$")]
 Phone = Annotated[str, StringConstraints(pattern=E164_PATTERN)]
-NonEmpty = Annotated[str, StringConstraints(min_length=1)]
 PositiveInt = Annotated[int, Field(ge=1)]
 
 _LOCALE_PATTERN = r"^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$"
@@ -95,6 +94,7 @@ class VoiceSettings(_Strict):
     provider: VoiceProvider
     phone_number: Phone
     api_key_env: EnvName | None = None
+    selfhosted: SelfHostedSettings | None = None
 
 
 class TelephonySettings(_Strict):
@@ -275,6 +275,19 @@ class TenantConfig(_Strict):
     def _someone_is_visible(self) -> TenantConfig:
         if self.staff and not any(member.visible for member in self.staff):
             raise _error(("staff",), "at least one staff member must be visible", None)
+        return self
+
+    @model_validator(mode="after")
+    def _selfhosted_block_matches_provider(self) -> TenantConfig:
+        if self.voice is None:
+            return self
+        wants_block = self.voice.provider == "selfhosted"
+        if wants_block != (self.voice.selfhosted is not None):
+            raise _error(
+                ("voice", "selfhosted"),
+                "required exactly when voice.provider is selfhosted",
+                self.voice.selfhosted,
+            )
         return self
 
     @model_validator(mode="after")
