@@ -32,16 +32,16 @@ MADRID = ZoneInfo("Europe/Madrid")
 VOICE_NUMBER = "+34910000002"
 OWNER = "+34612345678"
 CALLER = "+34600000001"
-SELFHOSTED_TOKEN_ENV = "S010_TWILIO_AUTH_TOKEN"
+SELFHOSTED_TOKEN_ENV = "S010_TELEPHONY_AUTH_TOKEN"
 TENANT_TWILIO_TOKEN = "tenant-twilio-token"
 MEDIA_URL = "wss://voice.example.test/media"
 SECRET_ENV = {
-    "S010_TWILIO_SID": "AC-secret-sid-value",
+    "S010_TELEPHONY_ACCOUNT_SID": "AC-secret-sid-value",
     SELFHOSTED_TOKEN_ENV: TENANT_TWILIO_TOKEN,
-    "S010_DEEPGRAM_KEY": "deepgram-secret-value",
-    "S010_DEEPSEEK_KEY": "deepseek-secret-value",
-    "S010_GROQ_KEY": "groq-secret-value",
-    "S010_GOOGLE_CREDS": "google-secret-value",
+    "S010_STT_API_KEY": "deepgram-secret-value",
+    "S010_LLM_API_KEY": "deepseek-secret-value",
+    "S010_LLM_FALLBACK_API_KEY": "groq-secret-value",
+    "S010_TTS_CREDENTIALS": "google-secret-value",
 }
 
 
@@ -49,19 +49,19 @@ def selfhosted_block() -> dict[str, Any]:
     return {
         "telephony": {
             "provider": "twilio",
-            "account_sid_env": "S010_TWILIO_SID",
+            "account_sid_env": "S010_TELEPHONY_ACCOUNT_SID",
             "auth_token_env": SELFHOSTED_TOKEN_ENV,
         },
-        "stt": {"provider": "deepgram", "model": "nova-3", "api_key_env": "S010_DEEPGRAM_KEY"},
+        "stt": {"provider": "deepgram", "model": "nova-3", "api_key_env": "S010_STT_API_KEY"},
         "llm": {
             "provider": "deepseek",
             "model": "deepseek-flash",
-            "api_key_env": "S010_DEEPSEEK_KEY",
+            "api_key_env": "S010_LLM_API_KEY",
         },
         "tts": {
             "provider": "google",
             "voices": {"es": "es-ES-Neural2-A", "en": "en-US-Neural2-C"},
-            "credentials_env": "S010_GOOGLE_CREDS",
+            "credentials_env": "S010_TTS_CREDENTIALS",
         },
     }
 
@@ -166,7 +166,7 @@ def sh_app(
         _env_file=None,
         database_url=f"sqlite:///{tmp_path / 'sh.db'}",
         webhook_secret=TEST_SECRET,
-        twilio_auth_token=TWILIO_TOKEN,
+        telephony_auth_token=TWILIO_TOKEN,
         public_base_url=BASE_URL,
         voice_media_stream_url=media_url,
     )

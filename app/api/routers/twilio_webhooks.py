@@ -47,7 +47,7 @@ def _check_signature(
 ) -> None:
     """403 unless ``X-Twilio-Signature`` matches; 503 when the token or base URL is unconfigured."""
     if not token or not settings.public_base_url:
-        raise ApiError(503, "TWILIO_NOT_CONFIGURED", "twilio webhook is not configured")
+        raise ApiError(503, "TELEPHONY_NOT_CONFIGURED", "telephony webhook is not configured")
     url = settings.public_base_url.rstrip("/") + path
     if not valid_twilio_signature(url, params, token, request.headers.get(SIGNATURE_HEADER)):
         raise ApiError(403, "INVALID_SIGNATURE", "invalid signature")
@@ -56,7 +56,7 @@ def _check_signature(
 async def _verified_form(request: Request, settings: SettingsDep, path: str) -> dict[str, str]:
     """The form params, only after the platform-wide signature checks out."""
     params = await _form(request)
-    _check_signature(request, params, settings, path, settings.twilio_auth_token)
+    _check_signature(request, params, settings, path, settings.telephony_auth_token)
     return params
 
 
@@ -101,7 +101,7 @@ async def voice(
     """Self-hosted AI number: connect the AI or fall back. Any other number: ring the owner."""
     params = await _form(request)
     ai_tenant = _selfhosted_tenant(container, params)
-    token = _tenant_token(ai_tenant) if ai_tenant else settings.twilio_auth_token
+    token = _tenant_token(ai_tenant) if ai_tenant else settings.telephony_auth_token
     _check_signature(request, params, settings, VOICE_PATH, token)
     if ai_tenant is not None:
         return _ai_call(ai_tenant, params, settings, container, usage, store)

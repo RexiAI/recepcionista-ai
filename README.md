@@ -4,7 +4,7 @@ Bilingual (English / Spanish) demo receptionist backend: takes the end-of-call
 event from a voice platform, classifies urgency, books a slot, texts the owner,
 and reports call cost.
 
-- **Stack:** Python 3.10+, FastAPI — see `.standards/language-specific/python/SKILL.md`
+- **Stack:** Python 3.11+, FastAPI — see `.standards/language-specific/python/SKILL.md`
 - **Conformance tier: mvp**
 
 ## Architecture
