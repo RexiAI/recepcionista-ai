@@ -29,6 +29,12 @@ class SlotOfferService:
 
     def offer(self, tenant: TenantContainer, phone: str) -> FlowOutcome:
         messages = messages_for(tenant.config.locale)
+        url = tenant.config.booking_url
+        if url is not None:
+            # A tenant with its own booking page offers no in-chat slots; the link ends the flow.
+            text = messages.booking_link.format(booking_url=url)
+            log_failed_send(tenant.messaging.send_text(phone, text), "booking link")
+            return FlowOutcome.NO_SLOTS
         found = self._free_slots(tenant)
         if isinstance(found, Err):
             log_failed_send(tenant.messaging.send_text(phone, messages.generic_error), "apology")
