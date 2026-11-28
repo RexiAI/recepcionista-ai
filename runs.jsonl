@@ -33,3 +33,4 @@
 {"specSlug":"013-cleanup-followups","gatesFailed":[],"warnings":5,"durationSec":377,"outcome":"pass","runId":"74edfa18-1214-4b0f-8917-33b69d3a1b72","loopCount":1,"phase1Retries":1,"phase2Retries":0}
 {"specSlug":"013-cleanup-followups","gatesFailed":[],"warnings":5,"durationSec":552,"outcome":"pass","runId":"5d49c941-0111-4c09-97dc-b38ecb6a1136","loopCount":2,"phase1Retries":1,"phase2Retries":0}
 {"specSlug":"014-booksy-booking-link","gatesFailed":[],"warnings":3,"durationSec":495,"outcome":"pass","loopCount":0,"phase1Retries":0,"phase2Retries":0,"runId":"0f8c9f6b-ab5e-4552-b99e-ebc17f1ac3bc"}
+{"specSlug":"014-booksy-booking-link","gatesFailed":[],"warnings":0,"durationSec":555,"outcome":"pass","loopCount":0,"phase1Retries":0,"phase2Retries":0,"runId":"fc66e48b-fef9-425c-a9c8-d65fe9cd5b4e"}

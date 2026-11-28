@@ -145,3 +145,71 @@ at: 2026-11-28T14:31:53Z
 
 record-gate-run.sh appended on 2026-11-28T14:40:12Z:
 {"specSlug":"014-booksy-booking-link","gatesFailed":[],"warnings":3,"durationSec":495,"outcome":"pass","loopCount":0,"phase1Retries":0,"phase2Retries":0,"runId":"0f8c9f6b-ab5e-4552-b99e-ebc17f1ac3bc"}
+
+## Post-PR CI check — round 1 (phase 2)
+
+Round: 1, phase 2 (`SPEC_LOOP_COUNT=0`, `SPEC_PHASE1_RETRIES=0`, `SPEC_PHASE2_RETRIES=0`).
+PR: https://github.com/RexiAI/recepcionista-ai/pull/27 (draft), branch `spec/014-booksy-booking-link`,
+head `77457bc61d64285a7c5e0146ed863ee225b8bc53`. Checks polled to terminal
+(`gh pr checks --watch --interval 30`, exit 0) before this query.
+
+command: gh pr checks 27 --repo RexiAI/recepcionista-ai --json name,state,bucket,workflow,link
+exit: 0
+at: 2026-11-28T14:52:25Z
+
+```json
+[{"bucket":"skipping","link":"https://github.com/RexiAI/recepcionista-ai/actions/runs/46156154300/job/141015118799","name":"Build & Release","state":"SKIPPED","workflow":"CI"},{"bucket":"skipping","link":"https://github.com/RexiAI/recepcionista-ai/actions/runs/46156154300/job/141015118262","name":"Docker Build & Push","state":"SKIPPED","workflow":"CI"},{"bucket":"pass","link":"https://github.com/RexiAI/recepcionista-ai/actions/runs/46156154300/job/141014983764","name":"Integration Tests","state":"SUCCESS","workflow":"CI"},{"bucket":"pass","link":"https://github.com/RexiAI/recepcionista-ai/actions/runs/46156154300/job/141014881796","name":"Contract Tests","state":"SUCCESS","workflow":"CI"},{"bucket":"skipping","link":"https://github.com/RexiAI/recepcionista-ai/actions/runs/46156154298/job/141013549549","name":"Deploy with Kamal","state":"SKIPPED","workflow":"Deploy"},{"bucket":"pass","link":"https://github.com/RexiAI/recepcionista-ai/actions/runs/46156154298/job/141013307943","name":"Build image","state":"SUCCESS","workflow":"Deploy"},{"bucket":"pass","link":"https://github.com/RexiAI/recepcionista-ai/actions/runs/46156154300/job/141013214803","name":"Unit Tests","state":"SUCCESS","workflow":"CI"},{"bucket":"pass","link":"https://github.com/RexiAI/recepcionista-ai/actions/runs/46156154300/job/141013214537","name":"Lint & Format","state":"SUCCESS","workflow":"CI"},{"bucket":"pass","link":"https://github.com/RexiAI/recepcionista-ai/actions/runs/46156154300/job/141013214795","name":"Typecheck","state":"SUCCESS","workflow":"CI"},{"bucket":"pass","link":"https://github.com/RexiAI/recepcionista-ai/actions/runs/46156154300/job/141013214703","name":"Security Scan","state":"SUCCESS","workflow":"CI"},{"bucket":"pass","link":"https://github.com/RexiAI/recepcionista-ai/actions/runs/46156154578/job/141013149092","name":"security / CodeQL SAST","state":"SUCCESS","workflow":"Security scans"},{"bucket":"pass","link":"https://github.com/RexiAI/recepcionista-ai/actions/runs/46156154578/job/141013148219","name":"security / Trivy Filesystem Scan","state":"SUCCESS","workflow":"Security scans"}]
+```
+
+### Per-check result
+
+| Check | Workflow | State | Bucket | Result |
+|---|---|---|---|---|
+| Unit Tests | CI | SUCCESS | pass | PASS (6m21s) |
+| Integration Tests | CI | SUCCESS | pass | PASS (28s) |
+| Contract Tests | CI | SUCCESS | pass | PASS (20s) |
+| Lint & Format | CI | SUCCESS | pass | PASS (11s) |
+| Typecheck | CI | SUCCESS | pass | PASS (30s) |
+| Security Scan | CI | SUCCESS | pass | PASS (13s) |
+| security / CodeQL SAST | Security scans | SUCCESS | pass | PASS (52s) |
+| security / Trivy Filesystem Scan | Security scans | SUCCESS | pass | PASS (13s) |
+| Build image | Deploy | SUCCESS | pass | PASS (53s) |
+| Build & Release | CI | SKIPPED | skipping | skipped (main-only lane) |
+| Docker Build & Push | CI | SKIPPED | skipping | skipped (main-only lane) |
+| Deploy with Kamal | Deploy | SKIPPED | skipping | skipped (deploy guard, no secrets) |
+
+8 pass, 0 fail, 4 skipping, 0 pending — every check terminal on head `77457bc`.
+
+### Failing checks
+
+None. `gh api repos/RexiAI/recepcionista-ai/commits/77457bc61d64285a7c5e0146ed863ee225b8bc53/check-runs`
+(2026-11-28T14:52:04Z) returns 12 check runs, all `status: "completed"`, with
+`conclusion` ∈ {`success` × 9, `skipped` × 3} and zero `conclusion == "failure"`.
+Workflow-level (`gh run list --branch spec/014-booksy-booking-link`, 2026-11-28T14:52:04Z):
+CI `success` (46156154300), Deploy `success` (46156154298), Security scans `success`
+(46156154578), all on `77457bc`. Earlier runs on `d6359bc` are `cancelled` — superseded by
+the `77457bc` push, not failures that gate this head.
+
+### Pre-merge blocker — not a CI gate failure (recorded, not fixed)
+
+`gh pr view 27 --json mergeable,mergeStateStatus`: `mergeable: CONFLICTING`,
+`mergeStateStatus: DIRTY` (2026-11-28T14:52:04Z).
+
+Trial merge (`git merge-tree --write-tree --name-only origin/main HEAD`, merge base
+`47f0487`) reports exactly one conflicting path: **`runs.jsonl`** — the append-only gate
+ledger, which both branches appended to. No production or test file conflicts.
+`origin/main` is `8a284a7` ("feat(voice): barge-in while the LLM is generating (spec 015) (#26)"),
+2 commits ahead of the merge base; this branch is 5 commits ahead.
+
+The conflict is ledger-only and resolvable by appending both sides, but resolution requires a
+commit and push — the PR Opener's carve-out (stage 5b), never this stage's. Phase-1 evidence in
+this file predates main's advance; none of it is invalidated by a `runs.jsonl`-only conflict.
+
+Verdict for this round: **CI PASS** (all checks terminal green on `77457bc`), with the PR
+**not mergeable until the `runs.jsonl` conflict is resolved** — flag to the orchestrator so the
+rebase is routed to the PR Opener.
+
+## Telemetry record — phase 2 round 1
+
+record-gate-run.sh appended on 2026-11-28T14:52:39Z (exit 0):
+{"specSlug":"014-booksy-booking-link","gatesFailed":[],"warnings":0,"durationSec":555,"outcome":"pass","loopCount":0,"phase1Retries":0,"phase2Retries":0,"runId":"fc66e48b-fef9-425c-a9c8-d65fe9cd5b4e"}
