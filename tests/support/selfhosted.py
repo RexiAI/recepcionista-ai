@@ -7,7 +7,7 @@ import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -26,18 +26,18 @@ from app.repositories.call_sessions import InMemoryCallSessionStore
 from tests.support.builders import make_tenant_data
 from tests.support.db import make_engine
 from tests.support.rig import TEST_SECRET
-from tests.support.whatsapp import BASE_URL, TWILIO_TOKEN, FakeCalendar
+from tests.support.whatsapp import BASE_URL, TELEPHONY_TOKEN, FakeCalendar
 
 MADRID = ZoneInfo("Europe/Madrid")
 VOICE_NUMBER = "+34910000002"
 OWNER = "+34612345678"
 CALLER = "+34600000001"
 SELFHOSTED_TOKEN_ENV = "S010_TELEPHONY_AUTH_TOKEN"
-TENANT_TWILIO_TOKEN = "tenant-twilio-token"
+TENANT_TELEPHONY_TOKEN = "tenant-twilio-token"
 MEDIA_URL = "wss://voice.example.test/media"
 SECRET_ENV = {
     "S010_TELEPHONY_ACCOUNT_SID": "AC-secret-sid-value",
-    SELFHOSTED_TOKEN_ENV: TENANT_TWILIO_TOKEN,
+    SELFHOSTED_TOKEN_ENV: TENANT_TELEPHONY_TOKEN,
     "S010_STT_API_KEY": "deepgram-secret-value",
     "S010_LLM_API_KEY": "deepseek-secret-value",
     "S010_LLM_FALLBACK_API_KEY": "groq-secret-value",
@@ -135,7 +135,7 @@ class NowBox:
     """A settable wall clock; callable, so it plugs in as a ``Callable[[], datetime]``."""
 
     def __init__(self) -> None:
-        self.now = datetime(2026, 11, 30, 9, 0, tzinfo=timezone.utc)
+        self.now = datetime(2026, 11, 30, 9, 0, tzinfo=UTC)
 
     def __call__(self) -> datetime:
         return self.now
@@ -166,7 +166,7 @@ def sh_app(
         _env_file=None,
         database_url=f"sqlite:///{tmp_path / 'sh.db'}",
         webhook_secret=TEST_SECRET,
-        telephony_auth_token=TWILIO_TOKEN,
+        telephony_auth_token=TELEPHONY_TOKEN,
         public_base_url=BASE_URL,
         voice_media_stream_url=media_url,
     )

@@ -17,7 +17,7 @@ from pipecat.workers.runner import WorkerRunner
 from starlette.websockets import WebSocketState
 
 from app.adapters.voice.selfhosted.media_pipeline import (
-    TWILIO_SAMPLE_RATE,
+    TELEPHONY_SAMPLE_RATE,
     CallContext,
     CallServices,
     build_pipeline,
@@ -98,7 +98,7 @@ def _worker(
     ctx: CallContext, services: CallServices, transport: FastAPIWebsocketTransport
 ) -> PipelineWorker:
     params = PipelineParams(
-        audio_in_sample_rate=TWILIO_SAMPLE_RATE, audio_out_sample_rate=TWILIO_SAMPLE_RATE
+        audio_in_sample_rate=TELEPHONY_SAMPLE_RATE, audio_out_sample_rate=TELEPHONY_SAMPLE_RATE
     )
     return PipelineWorker(build_pipeline(ctx, services, transport), params=params)
 

@@ -14,7 +14,7 @@ import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -48,7 +48,7 @@ from app.domain.llm import LlmReply
 from app.domain.result import Ok
 from tests.support.selfhosted import (
     MEDIA_URL,
-    TENANT_TWILIO_TOKEN,
+    TENANT_TELEPHONY_TOKEN,
     FakeClock,
     ScriptedLlm,
     ShRig,
@@ -104,7 +104,7 @@ class FakeStt(FrameProcessor):
 
     def say(self, text: str, language: str = "es-ES", final: bool = True) -> None:
         kind = TranscriptionFrame if final else InterimTranscriptionFrame
-        stamp = datetime.now(tz=timezone.utc).isoformat()
+        stamp = datetime.now(tz=UTC).isoformat()
         self._emit(kind(text=text, user_id="", timestamp=stamp, language=Language(language)))
 
     def vad_start(self) -> None:
@@ -218,7 +218,7 @@ class MediaRig:
         return self.sh.client
 
 
-def signed_headers(token: str = TENANT_TWILIO_TOKEN, url: str = MEDIA_URL) -> dict[str, str]:
+def signed_headers(token: str = TENANT_TELEPHONY_TOKEN, url: str = MEDIA_URL) -> dict[str, str]:
     return {"x-twilio-signature": twilio_signature(url, {}, token)}
 
 

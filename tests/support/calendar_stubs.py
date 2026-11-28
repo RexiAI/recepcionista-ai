@@ -18,11 +18,11 @@ from app.core.tenant_config import TenantConfig
 from tests.support.builders import make_tenant_data
 
 EMAIL_DOMAIN = "book.example.com"
-CALCOM_EVENT_TYPE = "12345"
+CALENDAR_EVENT_TYPE = "12345"
 CALENDLY_EVENT_TYPE = "https://api.calendly.com/event_types/ABC"
 API_KEY = "test-key-value"
 
-CALCOM_SLOTS_OK = {
+CALENDAR_SLOTS_OK = {
     "status": "success",
     "data": {
         "2026-12-01": [
@@ -31,7 +31,7 @@ CALCOM_SLOTS_OK = {
         ]
     },
 }
-CALCOM_BOOKING_OK = {"status": "success", "data": {"uid": "bk_1"}}
+CALENDAR_BOOKING_OK = {"status": "success", "data": {"uid": "bk_1"}}
 CALCOM_SLOT_TAKEN = {
     "status": "error",
     "error": {"message": "User either already has booking at this time or is not available"},
@@ -94,7 +94,7 @@ def make_http(
 
 
 def provider_tenant(provider: str, **overrides: Any) -> TenantConfig:
-    event_type = CALCOM_EVENT_TYPE if provider == "calcom" else CALENDLY_EVENT_TYPE
+    event_type = CALENDAR_EVENT_TYPE if provider == "calcom" else CALENDLY_EVENT_TYPE
     data = make_tenant_data(
         timezone="Europe/Madrid",
         calendar={
