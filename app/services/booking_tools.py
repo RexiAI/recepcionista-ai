@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Mapping
+import logging
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from typing import Any
@@ -13,12 +14,14 @@ from app.core.tenant_config import TenantConfig
 from app.domain.booking_tools import BOOK_SLOT, FIND_SLOTS
 from app.domain.caller import CallerDetails
 from app.domain.enums import Language, Urgency
-from app.domain.errors import error_code
+from app.domain.errors import CalendarError, CalendarErrorKind, error_code
 from app.domain.events import Slot
 from app.domain.message_catalog import messages_for
-from app.domain.ports import CalendarGateway
+from app.domain.ports import CalendarCancelResult, CalendarGateway
 from app.domain.result import Err
 from app.domain.voice_language import ENGLISH, conversation_language
+
+log = logging.getLogger(__name__)
 
 INVALID_ARGUMENTS = "INVALID_ARGUMENTS"
 UNKNOWN_SLOT = "UNKNOWN_SLOT"
@@ -69,6 +72,29 @@ def _day(value: str | None) -> date | None:
         return None
 
 
+def _object_content(message: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The JSON object a ``tool`` message carries, or None when it is anything else."""
+    raw = message.get("content")
+    if message.get("role") != "tool" or not isinstance(raw, str):
+        return None
+    try:
+        parsed: Any = json.loads(raw)
+    except ValueError:
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
+def _booking_result(message: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The parsed booking payload when the message is a booking result, else None."""
+    content = _object_content(message)
+    if content is None or "cancelled" in content:
+        return None
+    event_id = content.get("event_id")
+    if not isinstance(event_id, str) or not event_id:
+        return None
+    return content
+
+
 class BookingTools:
     """``find_slots`` and ``book_slot`` for one call; slot ids only mean something in that call."""
 
@@ -93,6 +119,49 @@ class BookingTools:
             return _fail(UNKNOWN_TOOL)
         args = _arguments(raw_arguments)
         return _fail(INVALID_ARGUMENTS) if args is None else handler(args)
+
+    def cancel_unconfirmed(self, history: Sequence[dict[str, Any]]) -> tuple[dict[str, Any], ...]:
+        """Cancel the bookings a turn made before its confirmation was spoken.
+
+        Every booking result is replaced by an annotated copy; every other message is
+        returned as the same object, in order.
+        """
+        return tuple(self._cancelled_message(message) for message in history)
+
+    def _cancelled_message(self, message: dict[str, Any]) -> dict[str, Any]:
+        booking = _booking_result(message)
+        if booking is None:
+            return message
+        return {**message, "content": json.dumps(self._cancel_booking(booking), ensure_ascii=False)}
+
+    def _cancel_booking(self, booking: Mapping[str, Any]) -> dict[str, Any]:
+        event_id = booking["event_id"]
+        slot_id = booking.get("slot_id")
+        outcome = self._cancel(str(event_id))
+        if isinstance(outcome, Err):
+            return self._cancel_failed(booking, outcome.error)
+        if isinstance(slot_id, str):
+            self._booked.pop(slot_id, None)
+        if self.booking is not None and self.booking.event_id == event_id:
+            self.booking = None
+        return {"event_id": event_id, "slot_id": slot_id, "cancelled": True}
+
+    def _cancel_failed(self, booking: Mapping[str, Any], error: CalendarError) -> dict[str, Any]:
+        log.warning(
+            "booking cancel failed: tenant=%s kind=%s", self._config.tenant_id, error.kind.value
+        )
+        return {
+            "event_id": booking["event_id"],
+            "slot_id": booking.get("slot_id"),
+            "cancelled": False,
+            "error": error.kind.value,
+        }
+
+    def _cancel(self, event_id: str) -> CalendarCancelResult:
+        try:
+            return self._calendar.cancel(event_id)
+        except Exception:  # a broken adapter must not end the call
+            return Err(CalendarError(CalendarErrorKind.CANCEL_FAILED, "the cancel raised"))
 
     def _window(self, args: Mapping[str, Any]) -> tuple[datetime, datetime] | None:
         start_day, end_day = _day(_text(args, "date_from")), _day(_text(args, "date_to"))

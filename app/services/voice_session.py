@@ -108,8 +108,12 @@ class CallSession:
         return Utterance(result.text, self.voice_for(turn.language))
 
     def abandon_turn(self, turn: Turn, result: TurnResult) -> None:
-        """Keep what really happened in the turn, but never the reply that was not said."""
-        self._messages.extend(result.history)
+        """Keep what really happened in the turn, but never the reply that was not said.
+
+        A booking the caller was never told about is cancelled before the messages are kept,
+        so the next prompt's tool result is the annotated one.
+        """
+        self._messages.extend(self._tools.cancel_unconfirmed(result.history))
 
     def mark_caller_speech_end(self) -> None:
         self._speech_ended_at = self._clock()

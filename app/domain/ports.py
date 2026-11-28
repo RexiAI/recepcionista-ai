@@ -22,6 +22,7 @@ from app.domain.result import Err, Ok
 
 CalendarSlotsResult = Ok[list[Slot]] | Err[CalendarError]
 CalendarBookResult = Ok[str] | Err[CalendarError]
+CalendarCancelResult = Ok[None] | Err[CalendarError]
 SmsResult = Ok[None] | Err[SmsError]
 MessagingResult = Ok[None] | Err[MessagingError]
 EndOfCallResult = Ok[EndOfCallEvent] | Err[VoiceParseError]
@@ -44,6 +45,9 @@ class CalendarGateway(Protocol):
     ) -> CalendarSlotsResult: ...
 
     def book(self, slot: Slot, details: CallerDetails) -> CalendarBookResult: ...
+
+    def cancel(self, booking_ref: str) -> CalendarCancelResult:
+        """Cancel the booking ``book`` returned; an expected failure is a value."""
 
 
 class SmsGateway(Protocol):
