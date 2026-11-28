@@ -1,3 +1,216 @@
+# 014-booksy-booking-link
+
+> Spec pipeline archive. Original source: `specs/014-booksy-booking-link/` (deleted by this script).
+> Archived: 2026-11-28
+
+## Original ask
+
+# 014 — External booking link over WhatsApp
+
+## Problem
+
+Some tenants manage their agenda in an external booking platform (first case:
+Booksy). Booksy has no public API and its terms protect its technical solutions,
+so we will not reverse engineer, scrape, or log in to it. `calendar.provider`
+keeps rejecting `booksy` (spec 004).
+
+## What we want
+
+When a tenant has an external booking link, the WhatsApp assistant must not offer
+slots itself. It sends the customer the tenant's public booking link so the
+customer books directly on that platform.
+
+- New optional tenant config key: `booking_url` (public URL). No credentials of
+  any kind.
+- Validate at load time: must be an absolute `https://` URL with a host. Invalid
+  value fails tenant loading with a clear error. No vendor host hardcoded in code
+  (vendor-neutral rule from spec 012).
+- If `booking_url` is set, the WhatsApp inbound booking flow (spec 007) and the
+  missed-call follow-up (spec 006) reply with a short message in the tenant locale
+  (es-ES and en-US) containing the link, and do not call the calendar provider.
+- If `booking_url` is not set, behaviour is unchanged.
+- Document the key in `config/tenants/example.yml`.
+
+## Out of scope
+
+- Any Booksy API call, scraping, login or credential storage.
+- Confirming whether the customer actually booked on the external platform.
+
+## Tasks
+
+# 014 — External booking link over WhatsApp: tasks
+
+Source: `specs/014-booksy-booking-link/00-informal.md`.
+
+Grounded in the existing code:
+
+- `app/core/tenant_config.py` — `TenantConfig`, `_Strict` (`extra="forbid"`), `_error`.
+- `app/core/tenant_loader.py` — a pydantic `ValidationError` becomes
+  `TenantConfigError("<path>: <key>: <msg>")` from the first error.
+- `app/domain/message_catalog.py` — `Messages`, `SPANISH`, `ENGLISH`, `messages_for(locale)`
+  (primary subtag `es` ⇒ Spanish, anything else ⇒ English).
+- `app/services/slot_offer.py` — `SlotOfferService.offer`, the single entry point of the
+  spec 006 booking flow, reached from the spec 007 menu (`Cita`/`Reserva` via
+  `InboundReplyRouter.start`), the spec 006 `Ver citas` tap, `decline`, the slot-taken
+  re-offer and the unknown-token re-offer.
+- `app/services/whatsapp_conversation.py` — spec 007 menu (`Cita`/`Reserva`/`Otro`) and
+  `_after` (a non-`IN_PROGRESS` flow outcome puts the conversation back to `idle`).
+- `app/services/followup.py` — `MissedCallFollowUpService`: eligibility, E.164 check,
+  idempotency, monthly quota, then `_send`.
+- `app/adapters/messaging/meta_cloud.py` — `send_template(caller, name, params, buttons)`;
+  `params` values become the template's positional body parameters, `buttons` the quick-reply
+  components.
+
+Prior specs: 004 (`booksy` stays rejected as a calendar provider), 006 (follow-up template,
+quota, idempotency), 007 (inbound menu → booking flow), 012 (vendor-neutral names).
+Stack: Python / FastAPI, pydantic v2. Expected failures are Results, never exceptions.
+
+Scope note: only the two flows the informal spec names change — the spec 007 inbound WhatsApp
+booking flow and the spec 006 missed-call follow-up. The AI voice assistant's booking tools
+(`app/services/booking_tools.py`) are out of scope and keep offering calendar slots (open
+question 3). `calendar.provider` stays `in_memory | calcom | calendly`; `booksy` stays rejected.
+
+## Task 1 — `booking_url`, an optional tenant config key
+Scenarios: `20-acceptance/AC-014-booking-url-config.md`
+
+- `TenantConfig` gains exactly one optional top-level field `booking_url: str | None = None`
+  (top level, not nested under `calendar`; no `*_env` sibling, no new section). `_Strict` /
+  `extra="forbid"` is unchanged, so a misspelled key still fails.
+- A present value is accepted only when it is an absolute `https://` URL with a non-empty host:
+  the scheme is exactly `https` and the host is non-empty after parsing. Path, query, fragment,
+  a non-default port and a bare origin (`https://example.com`) are accepted.
+- Rejected values raise a validation error located at `booking_url` whose message states the
+  absolute-`https`-with-host rule: `http://…`, a schemeless or relative value (`example.com/x`),
+  `https://` with no host, and the empty string.
+- The validation contains no host allowlist or denylist and no booking-vendor literal — any
+  https host validates (vendor-neutral rule, spec 012). The string `booksy` appears nowhere
+  under `app/`.
+- Absent key ⇒ `config.booking_url is None`. No other key becomes required and no existing
+  requirement (`calendar`, `staff`, `slots`, `plan`) is relaxed.
+- A `booking_url` tenant with `calendar.provider: booksy` still fails on `calendar.provider`
+  (spec 004 unchanged).
+- `app/core/tenant_loader.py` needs no change: a bad value surfaces as `TenantConfigError`
+  naming the file and `booking_url` through the existing first-error path.
+- `config/tenants/example.yml` documents `booking_url` as optional, with a commented
+  absolute-`https` example and a note that it holds no credentials.
+- No existing acceptance test is modified; `tests/acceptance/test_s003_ac_001_tenant_schema.py`
+  and `tests/acceptance/test_s004_ac_002_calendar_schema.py` stay green.
+
+## Task 2 — Localized booking-link message
+Scenarios: `20-acceptance/AC-014-booking-link-message.md`
+
+- `Messages` gains one field `booking_link: str`. `SPANISH.booking_link` is
+  `"Reserva tu cita aquí: {booking_url}"`; `ENGLISH.booking_link` is
+  `"Book your appointment here: {booking_url}"`. No other catalogue value changes.
+- `messages_for(locale)` keeps its rule (`es` primary subtag ⇒ Spanish, else English); the
+  informal spec's es-ES / en-US cases are covered by that rule.
+- Handlers hold no message literal: they format `messages_for(tenant.config.locale).booking_link`
+  with `booking_url=<tenant.config.booking_url>`.
+- The formatted text contains the configured URL verbatim and leaves no `{`/`}` placeholder.
+- Neither string names a booking vendor.
+
+## Task 3 — Booking-flow gate: send the link, never offer slots
+Scenarios: `20-acceptance/AC-014-booking-flow-link.md`
+
+- `SlotOfferService.offer` reads `tenant.config.booking_url` first. When set, it sends exactly
+  one customer text — `messages_for(locale).booking_link` formatted with the URL — and returns an
+  ending outcome (any `FlowOutcome` other than `IN_PROGRESS`, so spec 007's `_after` returns the
+  conversation to `idle`).
+- In that path it does **not** call `create_token`, `list_free_slots`, `send_list`,
+  `send_buttons`, `book`, or `notify_owner_text`.
+- The single gate covers every caller of `offer`: spec 007 `Cita`/`Reserva`, the spec 006
+  `Ver citas` tap (`SEE_SLOTS_ID`), `decline`, the slot-taken re-offer and the unknown-token
+  re-offer. No calendar provider call can be reached from any of them for a `booking_url`
+  tenant.
+- The spec 007 menu is unchanged: an idle customer text still gets the `Cita`/`Reserva`/`Otro`
+  button message, and the link is sent only once a booking option is chosen.
+- A failed `send_text` is logged with the existing `log_failed_send` helper; the outcome still
+  ends the flow.
+- When `booking_url is None`, `offer` behaves exactly as today; spec 006 and spec 007
+  acceptance tests are unmodified and green.
+
+## Task 4 — Missed-call follow-up carries the link
+Scenarios: `20-acceptance/AC-014-missed-call-followup-link.md`
+
+- In `MissedCallFollowUpService._send`, when `tenant.config.booking_url` is set, the follow-up
+  sends the tenant's configured `whatsapp.templates.missed_call_followup` template once with the
+  parameters `{"booking_url": <url>}` and **no** quick-reply buttons.
+- Eligibility (`contact_mode` / reason), the E.164 caller check, idempotency by
+  `(tenant_id, call_id)` and the monthly quota keep running before the send, unchanged. A link
+  follow-up counts toward the quota exactly like today: `SENT` only on `Ok`, `SEND_FAILED` on
+  `Err`, and `record_followup` called once per call id.
+- No calendar provider call is made from the follow-up path.
+- When `booking_url is None`, `_send` is unchanged: `{"business": display_name}` plus the
+  localized `see_slots` quick-reply button.
+- `config/tenants/example.yml` documents that with `booking_url` set,
+  `templates.missed_call_followup` must be an approved template whose single body placeholder
+  receives the link and which has no quick-reply buttons (Meta requires an approved template for
+  business-initiated messages outside the 24 h window — spec 006).
+- Spec 006 acceptance tests are unmodified and green.
+
+## Decisions taken by the Specifier (reversible at the human gate)
+
+1. **Follow-up stays a template.** The informal spec says the follow-up "reply with a short
+   message … containing the link". A missed call leaves the customer outside Meta's 24 h
+   window, so spec 006 sends an approved template; a freeform text would be rejected upstream.
+   The link therefore travels as the template's single body parameter, and the template must be
+   re-approved by the operator. This is the reason for the no-buttons, one-parameter shape in
+   Task 4 — see open question 1.
+2. **The 007 menu is kept.** Only the booking flow itself changes; a plain inbound text still
+   gets `Cita`/`Reserva`/`Otro`, so `Otro` (handoff) keeps working — see open question 2.
+3. **`booking_url` relaxes nothing.** It adds behavior and requires no change to `calendar`,
+   `staff`, `slots` or `plan`, which is the literal "if `booking_url` is not set, behaviour is
+   unchanged" reading.
+4. **Quota and idempotency unaffected.** A link follow-up is still a follow-up; exempting it
+   would be a new requirement the informal spec does not state.
+
+## Open questions
+
+1. **Follow-up message channel (needs a human answer before `/build`).** Task 4 assumes the
+   link is delivered as one body parameter of the tenant's approved `missed_call_followup`
+   template with no buttons. The alternative is a freeform text message, which Meta rejects for
+   business-initiated sends outside the 24 h window. Confirm template-with-a-link-parameter, or
+   name the alternative channel.
+2. **Menu retention.** Task 3 keeps the `Cita`/`Reserva`/`Otro` menu and sends the link only
+   after a booking option is chosen. Confirm, or say that any inbound text should be answered
+   with the link directly.
+3. **AI voice out of scope.** A tenant with `contact_mode: ai_voice` and `booking_url` set still
+   books through the calendar in a voice call (`app/services/booking_tools.py`); only the
+   WhatsApp paths change. Confirm this reading of "the WhatsApp assistant".
+4. **`example.yml` follow-up template note.** Task 4 adds an operator note to `example.yml`
+   about the link-bearing template. If the human prefers that note in `docs/operations/`
+   instead, say so at the gate; the informal spec only names `example.yml`.
+
+## Out of scope
+
+- Any Booksy API call, scraping, login or credential storage; no vendor host in code.
+- Confirming whether the customer actually booked on the external platform.
+- Changing `calendar.provider`, the staff/`event_type_id` schema, slot logic, the web inbox, the
+  admin page, or the voice assistant's booking tools.
+
+## Acceptance scenarios
+
+## AC-014-01 — A valid https booking URL loads
+## AC-014-02 — An http URL is rejected
+## AC-014-03 — A relative value is rejected
+## AC-014-04 — An https URL without a host is rejected
+## AC-014-05 — The empty string is rejected
+## AC-014-06 — The key is optional
+## AC-014-07 — Any https host is accepted
+## AC-014-08 — booksy is still not a calendar provider
+## AC-014-09 — An invalid value fails tenant loading
+## AC-014-10 — example.yml documents booking_url
+## AC-014-11 — Spanish message contains the link
+## AC-014-12 — English message contains the link
+## AC-014-13 — The idle menu is unchanged
+## AC-014-14 — Cita replies with the link and does not offer slots
+## AC-014-15 — A Ver citas reply also gets the link
+## AC-014-16 — whatsapp_followup follow-up sends the link template
+## AC-014-17 — ai_voice tenant with exhausted minutes also gets the link
+## AC-014-18 — The monthly quota still applies
+
+## Verification
+
 # 014-booksy-booking-link — Verification (stage 4)
 
 Attempt: attempt 1, phase 1 (SPEC_LOOP_COUNT=0, SPEC_PHASE1_RETRIES=0, SPEC_PHASE2_RETRIES=0)
@@ -538,3 +751,304 @@ and outside the phase-2 budget. No fix round consumed: phase 2 stands at 0/3.
 record-gate-run.sh appended on 2026-11-28T16:03:53Z (exit 0):
 
 {"specSlug":"014-booksy-booking-link","gatesFailed":[],"warnings":[],"durationSec":470,"outcome":"pass","loopCount":0,"phase1Retries":0,"phase2Retries":0,"runId":"3875bb86-57cb-4c9f-9ed5-b72ace0599ad"}
+
+## Quality gates
+
+# Report — 014-booksy-booking-link (stage 5a, Mutation Runner)
+
+Pipeline mode: full (`45-decisions.md`, classifier: 20 named paths include `app/`).
+Conformance tier: **`mvp`** (`README.md` line 8, `Conformance tier: mvp`; no production
+tier declared — `check-code-principles.sh` auto-detects the same value).
+Branch `spec/014-booksy-booking-link`, base HEAD `47f0487` (merge-base with `origin/main`
+is the same commit). Worktree `/home/dbueno/projects/recepcionista-ai-014`.
+
+Worktree state at entry: the spec's own change surface is uncommitted by design (the PR
+Opener commits at stage 5b), plus `runs.jsonl` gate telemetry. Nothing was stashed,
+committed, or pushed by this stage.
+
+## Verifier verdict (carried forward)
+
+**PASS** — `25-verification.md`, `Attempt: attempt 1, phase 1`
+(`SPEC_LOOP_COUNT=0`, `SPEC_PHASE1_RETRIES=0`, `SPEC_PHASE2_RETRIES=0`). This stage ran
+only after reading that verdict.
+
+Warnings carried, recorded, not stops and not re-run here:
+
+- **W1 test-suite**: 1 skipped —
+  `tests.unit.test_s008_repo_hygiene::test_s008_ac_008_07_recipient_phone_absent_from_tracked_files`
+  ("missing env var(s): E2E_RECIPIENT_PHONE"). Pre-existing spec 008 env guard
+  (AC-008-08 asserts the skip); file unmodified by spec 014. The Verifier's targeted
+  re-run with a fresh dummy value `E2E_RECIPIENT_PHONE=+34900000000123` → 1 passed
+  (2026-11-28T14:39:07Z).
+- **W2 design-principles**: 0 FAIL, 99 WARN (exit 0) — Python findings are WARN-only at
+  `mvp` tier per ADR 0006 D6. One WARN grew because of this spec:
+  `app/core/tenant_config.py` god-file heuristic now 322 lines / 20 methods (HEAD: 304 /
+  18), from the Task 1 field + validator and the Refactorer's `_routing_problems` /
+  `_price_problems` split. The file was already over the >15-method hint before this
+  spec; flagged to the Architect as a follow-up candidate (extracting the URL rule into
+  its own module would not remove the field).
+- **W3 complexity**: `ruff` C901 on `app tests` and on every changed file is clean;
+  `mypy --strict app tests` clean. No new complexity finding.
+
+## Mutation score
+
+**skipped — `mvp` tier.** Mutation testing is a `production`-tier gate
+(`docs/spec-pipeline/coder.md §Conformance tiers`; `docs/TESTING.md §Mutation Testing`).
+No scope pass and no survivor pass were run, and no mutation-killing test was written.
+
+command: .standards/scripts/check-code-principles.sh --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["tier"])'
+exit: 0
+at: 2026-11-28T14:42:02Z
+
+mvp
+
+Supporting facts for the skip (not gate evidence, recorded so the decision is auditable):
+
+- No mutation tooling is configured in this repo. There is no `stryker.config.{mjs,cjs,js,json}`,
+  no `package.json` (JS/TS lane), no `reports/mutation/mutation.json` to consume, and no
+  `mutmut` in `pyproject.toml` or `uv.lock`. The Python lane's documented tool is `mutmut`,
+  and `.github/workflows/ci-python.yml` states it "is a production-tier gate and is
+  deliberately NOT wired into this pipeline" (repo is single-service, `mvp` tier).
+- The requested change surface, for the record only — four production files changed vs
+  base `47f0487` (`git diff --stat 47f0487 -- app/` → 4 files, 42 insertions, 9 deletions):
+  `app/core/tenant_config.py`, `app/domain/message_catalog.py`,
+  `app/services/slot_offer.py`, `app/services/followup.py`.
+- Because the stage is skipped entirely at this tier, the "two passes, then stop" budget
+  (`docs/spec-pipeline/mutation-runner.md §Bounded runs`) consumed zero passes. No
+  threshold verdict is implied: there is no scoped score to report, and none is presented
+  as one.
+
+## Equivalent mutants
+
+none — no mutation run (the `mvp`-tier skip above). No survivor was ever observed, so no
+mutant was classified as equivalent and no un-killable-mutant reason is owed.
+
+## Complexity summary (carried from the Refactorer, re-checked by the Verifier)
+
+command: uv run ruff check --select C901 app tests
+exit: 0
+at: 2026-11-28T14:33:48Z
+
+All checks passed!
+
+command: .standards/scripts/check-code-principles.sh --json
+exit: 0
+at: 2026-11-28T14:32:36Z
+
+{ "tier": "mvp", "fails": [], "warns": [ … 99 entries … ] }
+
+- Cyclomatic complexity: `ruff` C901 clean (`[tool.ruff.lint.mccabe] max-complexity = 6`),
+  tree-wide and per changed file. `mypy --strict app tests` clean (310 source files).
+- Refactorer's behaviour-preserving work in `app/core/tenant_config.py`: `_routing_problems`
+  narrowed, `_price_problems` extracted, `_whatsapp_problems` yields from both — same
+  conditions, same messages, same order; verified against the HEAD body line by line by the
+  Verifier (`25-verification.md §Evidence: unaccounted behavior`).
+- Duplication / design WARNs: the 99 WARN entries are pre-existing, tree-wide signals; none
+  is a FAIL and none blocks at `mvp` tier. The single WARN that grew from this spec is the
+  `tenant_config.py` god-file heuristic (W2 above).
+- No complexity figure changed between the Verifier's re-check and this stage — this stage
+  modified no production or test file.
+
+## Final test status
+
+No test file and no production file was added or modified by this stage (`mvp` tier → no
+mutation-kill work), so the Verifier's full-suite run is reusable on an exact worktree-hash
+match. Decision per `docs/spec-pipeline/mutation-runner.md §Full suite, one final time`,
+exit-0 branch: the suite is **reused, not re-executed**. The run did happen, then; its
+values are carried verbatim:
+
+command: .standards/scripts/agent-test-summary.sh --run /tmp/pipeline/014-booksy-booking-link-verifier-test-suite.log -- uv run pytest
+exit: 0
+at: 2026-11-28T14:31:53Z
+reused-from: 25-verification.md §Evidence: full test suite (test-run hash a9739974f61e823a6a1f6edbafbf3663282bfc6ea65eb7b2f632bd0dd960e4eb)
+Test-run hash: a9739974f61e823a6a1f6edbafbf3663282bfc6ea65eb7b2f632bd0dd960e4eb
+
+SUMMARY: mode=run exit=0 signal=0 log_lines=16 log=/tmp/pipeline/014-booksy-booking-link-verifier-test-suite.log
+1076 passed, 1 skipped, 28 deselected in 401.99s (0:06:41)
+SKIPPED [1] tests/unit/test_s008_repo_hygiene.py:27: missing env var(s): E2E_RECIPIENT_PHONE
+(The skip is W1 above: pre-existing spec 008 env guard; the Verifier's targeted re-run with
+`E2E_RECIPIENT_PHONE=+34900000000123` passed. 28 deselected = the pyproject `-m 'not e2e'`
+exclusion, with `--strict-markers` active.)
+
+Reuse-decision evidence:
+
+command: .standards/scripts/test-run-reuse.sh --check specs/014-booksy-booking-link/25-verification.md
+exit: 0
+at: 2026-11-28T14:41:33Z
+
+REUSE a9739974f61e823a6a1f6edbafbf3663282bfc6ea65eb7b2f632bd0dd960e4eb
+
+Command run in the same pass, `scripts/test-run-reuse.sh --print-hash` →
+`a9739974f61e823a6a1f6edbafbf3663282bfc6ea65eb7b2f632bd0dd960e4eb`, identical to the
+recorded hash. No `tree-changed-during-run` finding: the hash was taken against the same
+tree the Verifier's suite ran on, and this stage changed nothing before the check (no
+production file, no test file). This report was written *after* the check; `30-report.md` is
+not a fingerprint-excluded path, so a subsequent re-check would legitimately return
+`RERUN` — the fail-safe direction (a redundant run, never a skipped one). The reuse
+decision above was made against the tree as it stood, which matched exactly.
+
+## Remediation record
+
+- **Phase 1 (pre-PR loop): none.** This stage raised no BLOCK. Carried forward from
+  `25-verification.md`: `Attempt: attempt 1, phase 1 (SPEC_LOOP_COUNT=0,
+  SPEC_PHASE1_RETRIES=0, SPEC_PHASE2_RETRIES=0)`; telemetry
+  `"outcome":"pass","loopCount":0,"phase1Retries":0,"phase2Retries":0`. There is no attempt
+  entry at attempt ≥2 to resolve, and no BLOCK was resolved at any attempt count.
+- **Phase 2 (post-PR loop): none.** No post-PR CI loop has run at this stage.
+- **Phase 3 (deploy verification): none.** Stage 5c owns it; this is not a deploy lane.
+
+## Warnings and follow-ups recorded, not fixed
+
+- **W1 / W2 / W3** as carried above. W2's follow-up: extract a module for
+  `tenant_config.py` URL/price/WhatsApp config validation to shrink the 20-method god-file
+  signal; note that extracting the URL rule alone does not remove the `booking_url` field.
+- **Verifier observation (out of scope, recorded not fixed)**: a slot token minted *before*
+  `booking_url` was added to a tenant's config can still reach
+  `BookingConfirmationService.select`/`confirm` and then `calendar.book`. The spec's stated
+  rule covers every caller of `SlotOfferService.offer` (the gate is there); this is
+  pre-existing spec 007 behaviour with a config-change race, not a Task 3 violation.
+  Propose a follow-up spec if stale tokens must be invalidated on config change.
+
+## PR
+
+PR: https://github.com/RexiAI/recepcionista-ai/pull/27 (draft, base `main`, head
+`spec/014-booksy-booking-link`, 4 task commits)
+At: 2026-11-28T14:43:42Z
+
+## 40-deploy.md
+
+# 014-booksy-booking-link — Deploy verification (stage 5c)
+
+Attempt: attempt 1, phase 3 (`SPEC_PHASE3_RETRIES=0`)
+Worktree: `/home/dbueno/projects/recepcionista-ai-014`, branch `spec/014-booksy-booking-link`
+PR: #27 (OPEN) — head `3e3ea945b0b63ce30ab15f57644bc9337e866ef7`
+Phase-2 precondition: post-PR CI green on that head (9 passed, 0 failed — §Evidence below)
+Repo classification: **non-frontend** (Python/FastAPI backend, Kamal + GHCR container lane)
+
+## Verdict
+
+Verdict: SKIPPED — Non-frontend repo — deploy verification not applicable
+
+Stage 5c verifies a Vercel **preview deployment**. This repo has no Vercel project,
+no `vercel.json`, no `package.json` declaring Angular/React/Next.js/Ionic, and no
+`.vercel/project.json` link. It deploys as a container image built by GitHub
+Actions and released with Kamal on a push to `main`
+(`.github/workflows/deploy.yml`). The GHCR/Kamal lane is independent and is not
+this stage's territory; non-frontend repos never fail the deploy gate.
+
+No `vercel deploy` was run, attempted, or considered. Nothing was committed or
+pushed; nothing was stashed.
+
+## Evidence: repo classification signals
+
+command: for f in vercel.json package.json .vercel/project.json; do [ -e "$f" ] && echo "PRESENT: $f" || echo "ABSENT: $f"; done
+exit: 0
+at: 2026-11-28T16:04:49Z
+
+ABSENT: vercel.json
+ABSENT: package.json
+ABSENT: .vercel/project.json
+
+Backend stack, from `pyproject.toml` (`name = "receptionist-ai"`):
+
+fastapi>=0.115.0"; uvicorn>=0.32.0; sqlmodel>=0.0.22
+[tool.fastapi]
+entrypoint = "app.main:app"
+requires-python = ">=3.11"
+
+Framework-for-frontend scan, same command block:
+
+`*.tsx` → none; `*.jsx` → none; `*.vue` → none.
+
+No frontend source file exists in the tree, so there is no web-surface build a
+preview deployment could serve.
+
+## Evidence: deploy lane (independent container path)
+
+command: grep -c 'kamal deploy' .github/workflows/deploy.yml && ls .kamal
+exit: 0
+at: 2026-11-28T16:04:49Z
+
+1 kamal-deploy invocation(s)
+secrets
+
+`.github/workflows/deploy.yml` — `on: push: branches: [main]`; `deploy` job is
+`if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch`,
+runs `kamal deploy --skip-push --version="$GITHUB_SHA"` against a self-hosted VPS
+with a registry-built image. It is guarded by `scripts/deploy-guard.sh`: with any
+deploy credential missing the job skips (exit 0). PRs build the image and never
+deploy, so there is no per-PR live URL for this stage to verify.
+
+## Evidence: phase-2 precondition (post-PR CI on head 3e3ea94)
+
+command: gh pr view 27 --json statusCheckRollup
+exit: 0
+at: 2026-11-28T16:04:52Z
+
+Unit Tests — SUCCESS
+Build image — SUCCESS
+security / CodeQL SAST — SUCCESS
+Deploy with Kamal — SKIPPED
+Lint & Format — SUCCESS
+security / Trivy Filesystem Scan — SUCCESS
+Typecheck — SUCCESS
+Security Scan — SUCCESS
+Contract Tests — SUCCESS
+Integration Tests — SUCCESS
+Build & Release — SKIPPED
+Docker Build & Push — SKIPPED
+
+9 SUCCESS, 0 FAILED. The three SKIPPED entries are push-to-`main`-only jobs
+(`deploy`, release); they are not failures and are not phase-3 evidence.
+`gh pr view 27 --json headRefOid` returned `3e3ea945b0b63ce30ab15f57644bc9337e866ef7`,
+matching the local HEAD — the green run is for the PR head, not a stale build.
+
+## Summary
+
+| Field | Value |
+|---|---|
+| Deploy URL | n/a — no Vercel project linked (skip) |
+| Build status | skip — no preview build exists for this lane |
+| Health check status | skip — no preview URL to probe |
+| E2E verdict | skip — no preview URL to run against; the container lane's E2E is `.github/workflows/ci-e2e.yml`, separate |
+| Timestamp | 2026-11-28T16:04:58Z |
+| Phase-3 attempt count | 1 of 3 (`SPEC_PHASE3_RETRIES=0`, no retry consumed) |
+| Verdict | `SKIPPED` — non-frontend repo |
+
+Stage 5d may proceed: the spec carries a recorded skip, which is the PASS-equivalent
+for a non-frontend repo.
+
+## Observations (recorded, not stops for this classification)
+
+- **Working tree is not clean.** `git status --porcelain` at 2026-11-28T16:04:38Z:
+
+  ```
+   M runs.jsonl
+   M specs/014-booksy-booking-link/25-verification.md
+  ```
+
+  Both are append-only stage records (the tracked `runs.jsonl` ledger and the
+  Verifier's attempt-2 entry). They were left by earlier stages, not by this one.
+  Reported per the decision matrix's "working tree dirty → STOP and report" row;
+  not stashed and not committed, because committing is stage 5b/5d's carve-out.
+  They do not affect this stage's verification target, which is the live system,
+  not the local tree.
+- **PR #27 is OPEN, not DRAFT.** Stage 5b is specified to open a draft PR.
+  Not stage 5c's call to change; flagged for the human reviewing the PR.
+
+## 45-decisions.md
+
+Condition: Pipeline mode for /home/dbueno/projects/recepcionista-ai-014/specs/014-booksy-booking-link
+Options: lite, full
+Chosen: full
+Why: classifier: 20 named path(s) include 'app/', outside docs/, specs/, *.md and scripts/
+Reversibility: append a new entry with an explicit lite or full token
+At: 2026-11-28T12:25:49Z
+
+Condition: whether spec 014 gets real-provider sandbox E2E coverage
+Options: skip E2E coverage, full suite and acceptance tests only; add a sandbox E2E test for the inbound booking-link flow (AC-014-14) only; add sandbox E2E for both the inbound flow and the missed-call link follow-up
+Chosen: human approved adding a sandbox E2E test, `tests/e2e/test_s014_booking_link.py`, covering AC-014-14 (the `Cita` reply carries `E2E_BOOKING_URL` and the calendar is never called); the missed-call link template stays uncovered until Meta approves it
+Why: the inbound flow already runs through the real Meta gateway on every other spec 014 path, so the sandbox lane is the only place the configured URL is observed end to end; the follow-up template cannot be exercised until the operator's re-approved template exists (Task 4, open question 1), and a test that cannot run would be dead weight
+Reversibility: revert the test commit and delete this entry; the missed-call half is added as a new test once the template is approved, no other decision changes
+At: 2026-11-28T15:55:04Z
+
