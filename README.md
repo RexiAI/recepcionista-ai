@@ -74,6 +74,14 @@ The cost report is also available from the CLI:
 uv run python -m app.cli report
 ```
 
+## E2E tests and wiki
+
+Real-sandbox E2E tests (`tests/e2e/`, marker `e2e`) are excluded from `uv run pytest`; run them with
+`uv run pytest -m e2e tests/e2e`. A missing credential skips the test with `missing env var(s): <NAME>`.
+The Spanish wiki sources live in `docs/wiki/`; publish them with `scripts/publish_wiki.sh`
+(dry run by default, `--push` plus `WIKI_PUSH_TOKEN` to publish). See
+`docs/wiki/Operaciones-y-pruebas-E2E.md`.
+
 ## Checks
 
 ```bash
