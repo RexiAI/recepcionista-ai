@@ -23,8 +23,9 @@ sequenceDiagram
 
 Sin minutos de voz disponibles la llamada se rechaza y el cliente recibe el seguimiento por WhatsApp ([flujo](Flujo-llamada-perdida-WhatsApp)).
 
+Barge-in también mientras el LLM piensa: si el llamante habla antes de que la respuesta esté lista, se descarta esa respuesta pendiente y se envía un `clear` al stream de Twilio.
+
 ## Limitaciones
 
-- **Sin barge-in mientras el LLM piensa**: si el llamante habla mientras el LLM genera la respuesta, no se envía `clear` y no se interrumpe el audio.
 - La firma del handshake de Twilio Media Streams solo se validaba con dobles; la prueba E2E en vivo la comprueba.
 - Deepgram y Google TTS se validan en vivo con las pruebas `test_s011_ac_011_32..34` del E2E programado.

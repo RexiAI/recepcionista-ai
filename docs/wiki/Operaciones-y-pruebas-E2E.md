@@ -38,9 +38,8 @@ Solo para pruebas (nunca las lee `app/`; el teléfono real jamás se escribe en 
 
 ## Limitaciones conocidas (spec 011)
 
-1. **Barge-in mientras piensa el LLM**: no se envía `clear`; el llamante no interrumpe la respuesta.
-2. **La firma de Twilio Media Streams** del handshake se valida solo con una llamada real (`E2E_PUBLIC_BASE_URL` apunta al túnel https).
-3. **Deepgram/Google en vivo**: `test_s011_ac_011_32..34` los ejecutan contra los proveedores reales.
+1. **La firma de Twilio Media Streams** del handshake se valida solo con una llamada real (`E2E_PUBLIC_BASE_URL` apunta al túnel https).
+2. **Deepgram/Google en vivo**: `test_s011_ac_011_32..34` los ejecutan contra los proveedores reales.
 
 ## Cal.com plan gratuito
 

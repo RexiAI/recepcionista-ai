@@ -225,9 +225,10 @@ Variables por cliente con nombre libre (referenciadas vía `*_env` en el YAML): 
 | 011 | Nueva `RECEPTIONIST_VOICE_MEDIA_STREAM_URL` | Definirla para voz IA |
 | 011 | Python ≥ 3.11 obligatorio | Actualizar el host (ver `docs/adr/0002-python-311-floor.md`) |
 
+Barge-in también mientras el LLM piensa: si el llamante habla antes de que la respuesta esté lista, se descarta esa respuesta pendiente y se envía un `clear` al stream de Twilio.
+
 ## Limitaciones conocidas de la voz
 
-- **Sin barge-in mientras el LLM piensa**: si el llamante habla durante la generación, no interrumpe la respuesta.
 - **Fallo del TTS del aviso inicial**: si falla la locución del aviso (disclosure), se ignora lo que diga el llamante.
 - **Firma del handshake de Twilio Media Streams** no verificada contra Twilio real.
 - **Deepgram y Google TTS** nunca se han ejecutado contra los proveedores reales (solo pruebas con dobles).
