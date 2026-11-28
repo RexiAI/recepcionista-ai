@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -71,7 +71,7 @@ def test_s005_ac_002_10_length_boundary() -> None:
 
 
 def test_s005_ac_002_11_rendered_in_tenant_timezone() -> None:
-    utc_slot = datetime(2026, 11, 10, 9, 30, tzinfo=timezone.utc)
+    utc_slot = datetime(2026, 11, 10, 9, 30, tzinfo=UTC)
 
     assert format_slot("preset:iso", "Juan", utc_slot, "en-US", MADRID) == "Juan 2026-11-10 10:30"
 

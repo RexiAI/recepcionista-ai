@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -25,7 +25,7 @@ def usage(tmp_path: Path) -> Iterator[VoiceUsageService]:
     engine.dispose()
 
 
-NOV = datetime(2026, 11, 15, 12, 0, tzinfo=timezone.utc)
+NOV = datetime(2026, 11, 15, 12, 0, tzinfo=UTC)
 
 
 def ended(call_id: str, seconds: int, at: datetime = NOV) -> EndOfCallEvent:
@@ -54,12 +54,12 @@ def test_s010_ac_007_02_same_call_counted_once(usage: VoiceUsageService) -> None
 
 def test_s010_ac_007_03_month_in_tenant_timezone(usage: VoiceUsageService) -> None:
     config = sh_config()
-    start = datetime(2026, 11, 30, 23, 30, tzinfo=timezone.utc)
+    start = datetime(2026, 11, 30, 23, 30, tzinfo=UTC)
 
     usage.record_call(config, ended("c1", 120, start))
 
     assert usage.used_seconds(config, NOV) == 0
-    assert usage.used_seconds(config, datetime(2026, 12, 5, tzinfo=timezone.utc)) == 120
+    assert usage.used_seconds(config, datetime(2026, 12, 5, tzinfo=UTC)) == 120
 
 
 def test_s010_ac_007_04_remaining_seconds(usage: VoiceUsageService) -> None:

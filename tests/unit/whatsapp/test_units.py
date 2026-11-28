@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -51,7 +51,7 @@ def test_template_language_uses_underscore() -> None:
 
 
 def test_month_key_is_in_tenant_timezone() -> None:
-    now = datetime(2026, 10, 31, 23, 30, tzinfo=timezone.utc)
+    now = datetime(2026, 10, 31, 23, 30, tzinfo=UTC)
 
     assert month_key(now, "Europe/Madrid") == "2026-11"
     assert month_key(now, "UTC") == "2026-10"
@@ -99,7 +99,7 @@ def test_meta_inbound_ignores_text_and_other_numbers() -> None:
 
 def test_store_tokens_are_scoped_to_tenant_and_phone(tmp_path: Path) -> None:
     with wa_rig(tmp_path) as rig:
-        start = datetime(2026, 12, 2, 9, 0, tzinfo=timezone.utc)
+        start = datetime(2026, 12, 2, 9, 0, tzinfo=UTC)
         token = rig.store.create_token("t1", "+34600000001", "ana", start)
 
         assert rig.store.get_choice("t1", "+34600000001", token) is not None
@@ -109,7 +109,7 @@ def test_store_tokens_are_scoped_to_tenant_and_phone(tmp_path: Path) -> None:
 
 def test_store_claims_are_exclusive(tmp_path: Path) -> None:
     with wa_rig(tmp_path) as rig:
-        start = datetime(2026, 12, 2, 9, 0, tzinfo=timezone.utc)
+        start = datetime(2026, 12, 2, 9, 0, tzinfo=UTC)
         token = rig.store.create_token("t1", "+34600000001", "ana", start)
 
         assert rig.store.claim_booking(token) is True

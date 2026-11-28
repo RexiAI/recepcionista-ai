@@ -16,7 +16,7 @@ import subprocess
 import time
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -236,7 +236,7 @@ def write_tenant(directory: Path, data: Mapping[str, Any]) -> Path:
 
 def _append_access(report: Path, verdict: str) -> None:
     report.parent.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    stamp = datetime.now(tz=UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     with report.open("a", encoding="utf-8") as handle:
         handle.write(f"{stamp} calcom-api-access {verdict}\n")
 
@@ -244,7 +244,7 @@ def _append_access(report: Path, verdict: str) -> None:
 def calcom_access_probe(report: Path = PROVIDER_ACCESS, client: httpx.Client | None = None) -> int:
     """One slots request; 401/403 records ``denied`` and skips, 2xx records ``allowed``."""
     env = require_env(CALENDAR_KEY, CALCOM_EVENT)
-    start = datetime.now(tz=timezone.utc)
+    start = datetime.now(tz=UTC)
     params = {
         "eventTypeId": env[CALCOM_EVENT],
         "start": start.strftime("%Y-%m-%dT%H:%M:%SZ"),

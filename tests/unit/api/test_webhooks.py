@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -13,7 +13,7 @@ from tests.support.builders import make_details, make_result
 from tests.support.payloads import VENDOR_CALL_ID, end_of_call
 from tests.support.rig import TEST_SECRET, post_signed, running_app, sign
 
-NOW = datetime(2026, 11, 24, 13, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 11, 24, 13, 0, tzinfo=UTC)
 WEBHOOK_PATH = "/v1/webhooks/voice/in_memory/end-of-call"
 
 

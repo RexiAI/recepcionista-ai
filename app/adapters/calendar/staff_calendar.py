@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -35,7 +35,7 @@ Response = Ok[httpx.Response] | Err[CalendarError]
 def parse_utc(raw: str) -> datetime:
     """An ISO-8601 instant as a timezone-aware UTC datetime (``Z`` ok on Python 3.10)."""
     parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
-    return parsed.astimezone(timezone.utc)
+    return parsed.astimezone(UTC)
 
 
 def iso_z(moment: datetime) -> str:

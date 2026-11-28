@@ -6,7 +6,7 @@ import json
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -77,7 +77,7 @@ class CallSession:
         llm: LlmClient | None,
         clock: Callable[[], float],
         caller_phone: str = "",
-        now: Callable[[], datetime] = lambda: datetime.now(tz=timezone.utc),
+        now: Callable[[], datetime] = lambda: datetime.now(tz=UTC),
     ) -> None:
         self._call_id = call_id
         self._config = config

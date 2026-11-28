@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -19,7 +19,7 @@ from app.services.admin_settings import (
 )
 from tests.support.admin import tenant_yaml
 
-NOW = datetime(2026, 11, 26, 10, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 11, 26, 10, 0, tzinfo=UTC)
 FORM = {"max_options": ["5"], "display_format": ["preset:es"], "visible_staff": ["juan"]}
 
 
@@ -33,8 +33,8 @@ def test_s005_unit_format_slot_refuses_invalid_format() -> None:
 
 
 def test_s005_unit_twelve_hour_midnight_and_noon() -> None:
-    midnight = datetime(2026, 11, 10, 0, 5, tzinfo=timezone.utc)
-    noon = datetime(2026, 11, 10, 12, 0, tzinfo=timezone.utc)
+    midnight = datetime(2026, 11, 10, 0, 5, tzinfo=UTC)
+    noon = datetime(2026, 11, 10, 12, 0, tzinfo=UTC)
 
     assert format_slot("preset:us", "J", midnight, "en") == "J 12:05 AM 11/10/2026"
     assert format_slot("preset:us", "J", noon, "en") == "J 12:00 PM 11/10/2026"

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from app.adapters.calendar.in_memory import InMemoryCalendarGateway
@@ -13,7 +13,7 @@ from app.domain.result import Err, Ok
 from app.services.booking_service import BookingService
 from tests.support.builders import TZ, make_details
 
-NOW = datetime(2026, 11, 24, 13, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 11, 24, 13, 0, tzinfo=UTC)
 
 
 def at(hour: int) -> datetime:

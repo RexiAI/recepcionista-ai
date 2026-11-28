@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from app.adapters.calendar.calendly import CalendlyCalendarGateway
 from app.core.tenant_config import TenantConfig
@@ -24,10 +24,10 @@ from tests.support.calendar_stubs import (
     provider_tenant,
 )
 
-DAY = datetime(2026, 12, 1, tzinfo=timezone.utc)
+DAY = datetime(2026, 12, 1, tzinfo=UTC)
 SLOT = Slot(
-    datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc),
-    datetime(2026, 12, 1, 9, 30, tzinfo=timezone.utc),
+    datetime(2026, 12, 1, 9, 0, tzinfo=UTC),
+    datetime(2026, 12, 1, 9, 30, tzinfo=UTC),
     staff_id="ana",
 )
 DETAILS = make_details(name="Marta", callback_phone="+34600111222")

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app.adapters.voice.in_memory import InMemoryVoicePlatform
 from app.adapters.voice.selfhosted.platform import SelfHostedVoicePlatform
@@ -44,5 +44,5 @@ def build_container(
         voices={"in_memory": InMemoryVoicePlatform(), "selfhosted": SelfHostedVoicePlatform()},
         tenants=TenantRegistry.from_configs(configs, default_factories()),
         sessions=InMemoryCallSessionStore(),
-        clock=lambda: datetime.now(tz=timezone.utc),
+        clock=lambda: datetime.now(tz=UTC),
     )
