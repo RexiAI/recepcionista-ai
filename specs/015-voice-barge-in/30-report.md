@@ -132,3 +132,4 @@ No other merged test file has a hunk.
 
 Source: `25-verification.md` attempt-1 and attempt-2 sections plus the orchestrator's brief; nothing
 in this record is inferred beyond those two artifacts.
+PR: https://github.com/RexiAI/recepcionista-ai/pull/26 (8 commits)
