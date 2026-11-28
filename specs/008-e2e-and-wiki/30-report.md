@@ -49,3 +49,4 @@ AC-011-35 (`test_s011_ac_011_35_missing_credentials_skip_with_reason`, tests/acc
 ## Remediation record
 
 none — no BLOCK occurred. Verifier passed on attempt 1 (SPEC_PHASE1_RETRIES=0, SPEC_PHASE2_RETRIES=0).
+PR: https://github.com/RexiAI/recepcionista-ai/pull/23 (11 commits)
