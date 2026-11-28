@@ -1,3 +1,319 @@
+# 015-voice-barge-in
+
+> Spec pipeline archive. Original source: `specs/015-voice-barge-in/` (deleted by this script).
+> Archived: 2026-11-28
+
+## Original ask
+
+# 015 — Voice barge-in while the LLM is thinking
+
+Spec 011 left a known limitation (docs/operations/puesta-en-marcha.md
+"Sin barge-in mientras el LLM piensa"; docs/wiki/Flujo-llamada-de-voz-IA.md;
+AC-008 voice limitation test): if the caller speaks while the LLM is still
+generating the reply, nothing is interrupted — the pending reply is spoken
+anyway, and no `clear` is sent to the telephony media stream.
+
+Wanted behavior:
+
+- When the caller starts speaking (VAD / interim transcript) while a reply
+  is being generated (LLM in flight) or spoken, the pending reply is
+  cancelled: the in-flight LLM request is abandoned/ignored, no stale audio
+  is played, and a `clear` is sent to the media stream if any audio was
+  already queued.
+- The caller's new utterance is then handled as the next turn, with the
+  conversation history consistent (the abandoned reply is not recorded as
+  said; the caller's interrupted turn and new turn are both kept).
+- The opening disclosure stays non-interruptible (legal requirement from
+  spec 010/011).
+- Per-stage latency metrics keep working; a cancelled turn is logged as
+  cancelled, not as a slow turn.
+- No extra LLM cost beyond what was already requested; no orphaned tasks.
+
+Update docs (puesta-en-marcha, wiki voice pages, E2E limitations page) to
+remove the limitation, and change the spec-008 test that records the old
+behavior — that is a merged-test change and is authorized here: it must now
+assert the new behavior (stricter), keeping its scenario ID. Republish the
+wiki is a manual step (scripts/publish_wiki.sh --push) after merge.
+
+Cannot be verified live yet (no Twilio/Deepgram/Google credentials): test
+with the existing fake transport/pipeline harness from specs 010/011.
+
+## Tasks
+
+# 015 — Voice barge-in while the LLM is thinking: tasks
+
+Scenarios live in `20-acceptance/`, one file per task, scenario IDs `AC-015-01` .. `AC-015-20`.
+New tests use the `test_s015_` prefix and carry the scenario ID in the name
+(`test_s015_ac_015_01_completed_turn_commits_reply`), same convention as `test_s011_ac_011_21_...`.
+
+## Context to read before Task 1
+
+- Pipeline (spec 011): `transport.input → VadProcessor → STT → CallProcessor → TTS → OutputTap →
+  transport.output` (`app/adapters/voice/selfhosted/media_pipeline.py:110-127`).
+- `CallProcessor` (`app/adapters/voice/selfhosted/processors.py`) owns the call's turns.
+  `_on_transcript` (lines 121-132) `await`s `_respond`, which runs `CallSession.respond` in a worker
+  thread; `_on_speech_start` (lines 108-113) returns early unless `flow.bot_speaking`, so a caller who
+  speaks while the reply is being *generated* cancels nothing and the reply is spoken anyway.
+- Pipecat **1.17.0** (`pyproject.toml:13`, `uv.lock`). The facts this spec builds on, with the pinned
+  source in `.venv/lib/python3.12/site-packages/pipecat/`:
+  - A `FrameProcessor` processes non-system frames **one at a time** from a single process queue
+    (`processors/frame_processor.py:1380-1395`), so any `await` inside `process_frame` holds every VAD
+    and transcript frame queued behind it. That is the whole reason barge-in fails while the LLM is
+    thinking — not a missing pipecat feature.
+  - `FrameProcessor.broadcast_interruption()` (`frame_processor.py:1048-1053`) resets the process queue
+    and broadcasts an `InterruptionFrame` both upstream and downstream. It is safe to call from inside
+    `process_frame` (it resets queues; only an *incoming* `InterruptionFrame` cancels the task).
+  - `TwilioFrameSerializer` maps an `InterruptionFrame` to `{"event":"clear","streamSid":<sid>}`
+    (`serializers/twilio.py:234-237`). Twilio treats a `clear` with an empty playback buffer as a no-op.
+  - `TTSService._handle_interruption` drops **interruptible** audio contexts and preserves
+    non-interruptible ones (`services/tts_service.py:1548-1573`); `TTSSpeakFrame.interruptible=False`
+    preserves synthesis and audio through an interruption (`frames/frames.py:1125-1140`). That is why
+    the disclosure survives and a reply does not.
+  - Pipecat's `LLMService` can cancel its own generation on `InterruptionFrame`
+    (`services/llm_service.py:1174,1289`) — but **we do not use it**. `CallSession` calls our
+    `LlmClient` port in `asyncio.to_thread`, so the in-flight HTTP request cannot be recalled. The
+    turn must be *ignored*: no retry, no second request for it.
+  - `InterimTranscriptionFrame` is a sibling of `TranscriptionFrame` (`frames/frames.py:628,666`), so
+    today's `isinstance(frame, TranscriptionFrame)` never sees interim frames.
+  - `FrameProcessor.create_task` / `cancel_task` exist and named tasks are tracked; the base
+    `cleanup()` cancels only the processor's internal tasks and documents that an override releases
+    tasks created with `create_task` (`frame_processor.py:681-695`). `Pipeline.cleanup()` calls every
+    processor's `cleanup()` (`pipeline/pipeline.py:181-184`); `PipelineWorker._cleanup` calls it
+    (`pipeline/worker.py:1500-1514`).
+
+## Resolved readings
+
+Recorded so the Coder does not have to re-decide them, and so the human can overrule one in review.
+No `BLOCKED` line: none of these is a missing requirement.
+
+1. **`clear` is broadcast on every post-disclosure barge-in cancel, even with no audio queued.** The
+   informal spec says "a `clear` is sent ... if any audio was already queued". Twilio's `clear` is a
+   documented no-op on an empty buffer, pipecat's serializer emits it unconditionally for an
+   interruption, and an unconditional clear is what makes the live test `AC-008-31` deterministic.
+2. **An abandoned turn keeps the tool exchanges that really happened** (the assistant message carrying
+   `tool_calls` plus the `role: tool` results) and drops only the final assistant **text** message that
+   was never spoken. Dropping the tool facts would make the next turn re-book a slot the caller already
+   confirmed — exactly the conversation-history inconsistency the informal spec forbids.
+3. **The in-flight LLM request is not aborted** (impossible through `asyncio.to_thread`, and already
+   paid for). "Abandoned" means: its result is never spoken and never committed as the reply, and no
+   further `complete` call is issued for that turn.
+4. **No new ADR.** Nothing external changes (no dependency, provider, port or boundary).
+   `docs/adr/0001-pipecat-voice-pipeline.md:33` keeps its "known gaps at time of writing" sentence:
+   it is a historical record, and no test asserts it.
+
+## Task 1 — Turn lifecycle in `CallSession` (history commits only on completion)
+
+Files: `app/services/voice_session.py`.
+Scenarios: `20-acceptance/AC-015-turn-lifecycle.md` (`AC-015-01` .. `AC-015-05`).
+
+- `CallSession.respond(text, detected_language=None) -> Utterance` keeps its signature, its voice
+  selection and its generic-error behaviour; merged callers
+  (`tests/unit/selfhosted/test_s010_session_unit.py`, `tests/acceptance/test_s010_ac_009_end_of_call.py`)
+  pass unchanged.
+- New turn lifecycle on `CallSession`, with these four methods:
+  - `begin_turn(text, detected_language=None) -> Turn` — appends `{"role": "user", "content": text}`
+    to the history exactly once and returns a `Turn` value object holding the caller text, the
+    detected language tag and an **independent copy** of the history including that user message.
+  - `run_turn(turn, cancelled: Callable[[], bool]) -> TurnResult` — runs the existing tool loop
+    (`MAX_TOOL_ROUNDS`, same `_converse` semantics) over `turn.messages` and **does not mutate any
+    `CallSession` state**, so it is safe to run in a worker thread. It evaluates `cancelled()` before
+    each LLM round and stops when it returns True.
+  - `commit_turn(turn, result) -> Utterance` — appends every `result.history` message to the session
+    history in order, then returns `Utterance(result.text, self.voice_for(turn.language))`.
+  - `abandon_turn(turn, result) -> None` — appends `result.history[:-1]` (everything except the final
+    assistant text) and returns `None`.
+- `TurnResult` is a frozen dataclass with `text: str` (empty when cancelled before any reply),
+  `history: tuple[dict[str, Any], ...]` and `cancelled: bool`.
+- `respond(text, language)` is exactly `begin_turn` + `run_turn(..., cancelled=lambda: False)` +
+  `commit_turn`; for a completed turn it appends the same sequence of `role`/`content` messages
+  today's `_converse` appends (assistant with `tool_calls` when there are tool calls, the `role: tool`
+  results, then the final assistant text).
+- `cancelled()` True before the first round ⇒ zero `LlmClient.complete` calls, `TurnResult("", (), True)`.
+  `cancelled()` True between tool rounds ⇒ no further `complete` call, `cancelled=True`, and the
+  messages produced so far are in `history` (ending with the last `role: tool` result).
+- An `Err` from the LLM still yields the tenant's `generic_error` text as the committed (and spoken)
+  reply, exactly as today.
+- No module-level or class-level mutable state is added; all state stays per `CallSession` instance.
+
+## Task 2 — Non-blocking turns and barge-in while the reply is being generated
+
+Files: `app/adapters/voice/selfhosted/processors.py` (`CallProcessor`, `CallFlow`, `TurnClock` usage).
+Scenarios: `20-acceptance/AC-015-barge-in-thinking.md` (`AC-015-06` .. `AC-015-11`).
+
+- `CallProcessor.process_frame` never awaits `CallSession.run_turn`/`respond`: a `TranscriptionFrame`
+  begins the turn, creates the turn task with `self.create_task(...)` (which runs
+  `asyncio.to_thread(session.run_turn, turn, cancel_event.is_set)`) and returns. The frame loop stays
+  free, so a VAD or interim frame that arrives while the LLM is in flight is processed before the
+  reply exists.
+- `CallFlow` (or `CallProcessor`) keeps at most one live turn: the `Turn`, the `asyncio.Task`, and a
+  `threading.Event` used as the cancellation flag. The handle is cleared when the turn commits or is
+  abandoned.
+- The turn task, on completion: `commit_turn` + push `TTSUpdateSettingsFrame(delta=TTSSettings(voice=...))`
+  and `TTSSpeakFrame(text)` with `interruptible=True` when the cancellation flag is unset; call
+  `abandon_turn` and push nothing when it is set.
+- Cancel trigger, only when `flow.disclosure_pending` is False and the caller starts speaking while a
+  reply is **in flight or being spoken** — i.e. a live turn exists **or** `flow.bot_speaking` is True —
+  on any of a `VADUserStartedSpeakingFrame`, an `InterimTranscriptionFrame` with non-empty text, or a
+  `TranscriptionFrame`:
+  - run only on a transition: skip the whole cancel when the live turn's cancellation event is
+    already set and `flow.bot_speaking` is False, so one speech episode sends one `clear`,
+  - set the live turn's cancellation event (when a live turn exists),
+  - set `flow.bot_speaking = False` and `flow.turn.awaiting_first_audio = False`,
+  - reset the `TurnClock` (`speech_end`, `final_transcript`, `reply_text` to `None`),
+  - `await self.broadcast_frame(InterruptionFrame)` — this is what puts
+    `{"event": "clear", "streamSid": <call streamSid>}` on the wire through `TwilioFrameSerializer`.
+    Do **not** use `broadcast_interruption()` here: it also calls `__reset_process_task()`
+    (`frame_processor.py:1048-1053`), which would drop this processor's own queued frames — including
+    the very `TranscriptionFrame` that must start the next turn. `broadcast_frame`
+    (`frame_processor.py:1069-1085`) pushes one `InterruptionFrame` each way and leaves the queue alone;
+    every downstream processor runs its own interruption handling when it receives the frame.
+- A `TranscriptionFrame` that triggered the cancel also starts the new turn with its text, after the
+  cancel work above, so the caller's new utterance is the next turn.
+- While `flow.disclosure_pending` is True, VAD start, interim and final frames cause no cancel, no
+  `clear`, no `LlmClient.complete` call and no new `TTSSpeakFrame` (`AC-011-14/15/16` keep passing
+  unchanged).
+- Interim transcripts never start a turn and never call `respond` (`AC-011-20` keeps passing unchanged).
+- `flow.languages` still accumulates the language of every final transcript, including one whose turn
+  was cancelled, so the end-of-call `detected_languages` is unchanged.
+- With no live turn and `flow.bot_speaking` False, caller speech does nothing: no `clear`, no LLM call,
+  no `TTSSpeakFrame`.
+- Exactly one `clear` per cancel; a repeated VAD start during the same silent episode sends nothing.
+- `AC-011-21` (barge-in mid-speech, merged) keeps passing unchanged: one `clear`, zero `media` after
+  it, the next transcript produces the next spoken reply.
+
+## Task 3 — Cancellation logging and per-stage latency
+
+Files: `app/adapters/voice/selfhosted/processors.py`.
+Scenarios: `20-acceptance/AC-015-cancel-metrics.md` (`AC-015-12` .. `AC-015-13`).
+
+- A cancelled turn emits exactly one `log.info` record whose message starts `turn cancelled` and whose
+  `extra={"fields": {...}}` carries `tenant_id` and `call_id` (same field shape as the latency record).
+- A turn cancelled before its first audio frame emits **no** `turn latency` record and never calls
+  `CallSession.mark_first_audio()` (the `awaiting_first_audio` gate is already cleared at cancel).
+- A turn cancelled **after** its first audio frame keeps the single `turn latency` record it already
+  emitted and additionally emits the `turn cancelled` record.
+- The next turn after a cancel emits its own `turn latency` record with `stt_ms`, `llm_ms`, `tts_ms`
+  computed from fresh timestamps — the cancelled turn's `speech_end`/`final_transcript`/`reply_text`
+  are cleared at cancel, so nothing leaks into the next turn's `tts_ms`.
+- No log record contains a credential or token value (unchanged).
+
+## Task 4 — Turn task lifetime: no orphaned tasks, no swallowed crash
+
+Files: `app/adapters/voice/selfhosted/processors.py`.
+Scenarios: `20-acceptance/AC-015-task-lifetime.md` (`AC-015-14` .. `AC-015-15`).
+
+- `CallProcessor.cleanup()` overrides `FrameProcessor.cleanup()`: set the live turn's cancellation
+  event, `await self.cancel_task(task)` for a live task (swallowing `asyncio.CancelledError`), clear
+  the handle, then `await super().cleanup()`.
+- No exception from a turn task escapes: the task coroutine wraps `run_turn` in
+  `try/except Exception` and logs `turn failed: tenant=%s call=%s` (the message `_respond` logs today).
+  An uncancelled turn then speaks the tenant's generic error, as today; a turn whose cancellation flag
+  is already set is abandoned silently (no speech, no commit), so a broken model cannot end the call
+  either way.
+- After the pipeline is cleaned up no turn task is pending on the loop, and no
+  `Task was destroyed but it is pending` / `exception was never retrieved` is logged.
+- `media_session.run_media_call` is unchanged: `CallEnd.run` still runs exactly once, in its `finally`,
+  after the worker/pipeline finished; usage minutes and the call log still record once per `call_id`.
+
+## Task 5 — Remove the limitation from every shipped doc
+
+Files: `docs/operations/puesta-en-marcha.md`, `docs/wiki/Flujo-llamada-de-voz-IA.md`,
+`docs/wiki/Operaciones-y-pruebas-E2E.md`.
+Scenarios: `20-acceptance/AC-015-docs.md` (`AC-015-16` .. `AC-015-17`).
+
+- The "Sin barge-in mientras el LLM piensa" entry is removed from
+  `puesta-en-marcha.md` §Limitaciones conocidas de la voz, `Flujo-llamada-de-voz-IA.md` §Limitaciones
+  and `Operaciones-y-pruebas-E2E.md` §Limitaciones conocidas (spec 011).
+- `puesta-en-marcha.md` and `Flujo-llamada-de-voz-IA.md` state the new behaviour with the exact lead-in
+  **`Barge-in también mientras el LLM piensa`**, followed by one sentence saying the pending reply is
+  discarded and a `clear` is sent to the Twilio stream.
+- `Operaciones-y-pruebas-E2E.md` keeps its other items (Twilio Media Streams handshake signature,
+  Deepgram/Google live) and renumbers its list without gaps; the Cal.com section is unchanged.
+- None of the three files contains the sentence part ``no se envía `clear` `` or `no interrumpe la respuesta`.
+- `docs/adr/0001-pipecat-voice-pipeline.md` is untouched. `scripts/publish_wiki.sh --push` is a manual
+  post-merge step and is neither run nor automated here.
+
+## Task 6 — Merged tests that recorded the old behaviour (authorised: exactly these three)
+
+Files: `tests/e2e/test_s008_voice.py`, `tests/unit/test_s008_wiki.py`.
+Scenarios: `20-acceptance/AC-015-merged-tests.md` (`AC-015-18` .. `AC-015-19`).
+
+1. `tests/e2e/test_s008_voice.py::test_s008_ac_008_31_utterance_during_llm_thinking` — keep the
+   function name and the AC-008-31 ID; rewrite the docstring from "known limitation" to the new
+   behaviour; assertions become `wire.count("media") > 0`, **`wire.count("clear") >= 1`** (the caller's
+   second utterance interrupts the reply being generated), no `ERROR` record, and the existing
+   `_transcribe` assertion for the second utterance.
+2. `tests/unit/test_s008_wiki.py::test_s008_ac_008_41_operations_covers_env_vars_and_limitations` —
+   keep the ID and function name; drop `"barge-in mientras piensa el llm"` from the required phrase
+   tuple (keep the other three), and add a substring assertion that the operations page does not
+   contain ``no se envía `clear` ``.
+3. `tests/unit/test_s008_wiki.py::test_s008_ac_008_43_voice_page_states_the_barge_in_limitation` —
+   keep the `test_s008_ac_008_43_` prefix and the ID; rename the suffix to
+   `voice_page_states_barge_in_covers_generation`; assert the voice page contains
+   `"barge-in también mientras el llm piensa"` (lowercased) **and** that its `## Limitaciones` section
+   contains no `"barge-in"`.
+
+No other merged test changes. In particular these must pass **unchanged**:
+`tests/acceptance/test_s011_ac_004_disclosure.py` (AC-011-14/15/16),
+`tests/acceptance/test_s011_ac_005_turns_bargein.py` (AC-011-17..22),
+`tests/unit/selfhosted/test_s011_media_unit.py`, `tests/property/test_s011_voice_media_properties.py`,
+every `tests/acceptance/test_s010_ac_*.py` and every `tests/unit/selfhosted/test_s010_*.py`.
+
+## Task 7 — Test harness: hold the LLM in flight
+
+Files: `tests/support/selfhosted.py`, `tests/support/media.py`.
+Scenarios: `20-acceptance/AC-015-test-harness.md` (`AC-015-20`).
+
+- `ScriptedLlm` gains an optional keyword `gate: threading.Event | None = None`. `complete()` sets a
+  public `started: threading.Event` and, when a gate is given, waits on `gate.wait(timeout)` with a
+  bounded timeout so a stuck test fails instead of hanging; the scripted reply is returned afterwards.
+  `ScriptedLlm([...])` with no gate behaves exactly as today (immediate return) for every existing
+  caller.
+- `tests/support/media.py::media_app` gains an optional `llm=` parameter, registered like `stt=`/`tts=`,
+  so a test can inject a gated or failing `LlmClient`; `rig.llm` keeps exposing it.
+- Additive only: no existing fixture argument, fake or assertion changes meaning.
+
+## Acceptance criteria for the whole spec
+
+- `uv run pytest` (default suite, `-m 'not e2e'`) is green, and `uv run pytest -m e2e` collects the
+  rewritten AC-008-31 without import errors (it skips without credentials).
+- `scripts/check-scenario-traceability.sh --spec 015-voice-barge-in` passes: every `AC-015-NN` above
+  appears in a test name.
+- `scripts/check-code-principles.sh` reports no new FAIL; ruff `C90` (max complexity 6) stays clean;
+  mypy stays clean without new `# type: ignore` comments.
+
+## Open questions
+
+None blocking. One scope note for the human, not a decision this spec takes: an abandoned turn can
+still have executed `book_slot` before the interruption. Its tool exchanges are kept (resolved reading
+2), so the next turn knows about the booking, but nothing cancels the calendar event. Rolling that back
+would need a calendar-cancel port and is a separate spec.
+
+## Acceptance scenarios
+
+## AC-015-01 — A completed turn appends its reply to the history
+## AC-015-02 — An abandoned turn does not record the reply that was never said
+## AC-015-03 — An abandoned turn keeps the tool exchanges that happened
+## AC-015-04 — A cancelled turn issues no further LLM request
+## AC-015-05 — An LLM failure still becomes the generic error
+## AC-015-06 — Caller speech while the reply is being generated cancels it
+## AC-015-07 — The new utterance becomes the next turn after a cancel
+## AC-015-08 — An interim transcript cancels a reply being generated
+## AC-015-09 — A final transcript cancels the reply being generated and starts the new turn
+## AC-015-10 — The disclosure stays non-interruptible
+## AC-015-11 — Caller speech with nothing in flight does nothing
+## AC-015-12 — A cancelled turn is logged as cancelled, not as a slow turn
+## AC-015-13 — A turn interrupted while speaking keeps its latency record
+## AC-015-14 — A call that ends while a reply is generating ends cleanly
+## AC-015-15 — A turn that raises does not escape its task
+## AC-015-16 — No shipped doc records the old limitation
+## AC-015-17 — The docs state that barge-in covers generation
+## AC-015-18 — The spec-008 live test asserts the clear
+## AC-015-19 — The spec-008 wiki tests assert the new documentation
+## AC-015-20 — The scripted LLM can be held in flight
+
+## Verification
+
 # 015 — Voice barge-in: independent verification
 
 Attempt: **1, phase 1**. This is the first full run of stage 4 for this spec (no prior
@@ -883,3 +1199,398 @@ at: 2026-11-28T13:58:28Z
 ....................s................................................... [ 95%]
 ................................................                         [100%]
 1055 passed, 1 skipped, 28 deselected in 517.75s (0:08:37)
+
+# Post-PR CI check — round 1 (phase 2)
+
+Round **1 of 3** (phase 2, `SPEC_LOOP_COUNT=2`, `SPEC_PHASE2_RETRIES=0`). PR
+https://github.com/RexiAI/recepcionista-ai/pull/26, head
+`2005471de677c68edb2ae8862e83391d4ee6c0e9` — the worktree's `HEAD` and branch
+(`spec/015-voice-barge-in`) match it, working tree clean. Workflows were polled
+(`gh pr checks --watch`, interval 20 s) until every check reached a terminal bucket.
+
+## Verdict — round 1
+
+**PASS.** 12 checks: **9 pass, 3 skipping, 0 failing.** No check-run has
+`conclusion == "failure"`, so no failing check IDs to route and no failed-log excerpt to quote.
+
+| Check | Workflow | State | Bucket |
+|---|---|---|---|
+| `Build image` | Deploy | SUCCESS | pass |
+| `Contract Tests` | CI | SUCCESS | pass |
+| `Integration Tests` | CI | SUCCESS | pass |
+| `Lint & Format` | CI | SUCCESS | pass |
+| `Security Scan` | CI | SUCCESS | pass |
+| `Typecheck` | CI | SUCCESS | pass |
+| `Unit Tests` | CI | SUCCESS | pass |
+| `security / CodeQL SAST` | Security scans | SUCCESS | pass |
+| `security / Trivy Filesystem Scan` | Security scans | SUCCESS | pass |
+| `Build & Release` | CI | SKIPPED | skipping |
+| `Deploy with Kamal` | Deploy | SKIPPED | skipping |
+| `Docker Build & Push` | CI | SKIPPED | skipping |
+
+**The three skips are push-only jobs, not failures.** `Build & Release` and
+`Docker Build & Push` carry `if: github.event_name == 'push' && github.ref_name ==
+github.event.repository.default_branch` (`ci-python.yml:195,221`); `Deploy with Kamal` carries the
+same condition (`deploy.yml:60`) and would then decide via `scripts/deploy-guard.sh`. A
+`pull_request` run skips all three by design.
+
+**Unit Tests count: 1056 collected — `1055 passed, 1 skipped, 28 deselected in 346.09s (0:05:46)`.**
+That matches the local attempt-2 run exactly (`--junitxml`: `tests=1056 failures=0 errors=0
+skipped=1`), so CI and the Verifier's own gate agree on the suite.
+
+**Known contention flakes: neither failed.** `test_s011_ac_011_35` and `test_s009_ac_009_14` are not
+in any failed/errored output; the job is `SUCCESS` and its pytest line reports `0 failed`. (Had
+either failed, this round would be reported FAIL with its log excerpt — a flake is not green.)
+
+## Evidence: post-PR CI checks (round 1)
+
+command: gh pr checks 26 --repo RexiAI/recepcionista-ai --json name,state,bucket,workflow,link
+exit: 0
+at: 2026-11-28T14:25:11Z
+
+```
+total 12
+pass      | Build image                      | Deploy          | SUCCESS
+pass      | Contract Tests                   | CI              | SUCCESS
+pass      | Integration Tests                | CI              | SUCCESS
+pass      | Lint & Format                    | CI              | SUCCESS
+pass      | Security Scan                    | CI              | SUCCESS
+pass      | Typecheck                        | CI              | SUCCESS
+pass      | Unit Tests                       | CI              | SUCCESS
+pass      | security / CodeQL SAST           | Security scans  | SUCCESS
+pass      | security / Trivy Filesystem Scan | Security scans  | SUCCESS
+skipping  | Build & Release                  | CI              | SKIPPED
+skipping  | Deploy with Kamal                | Deploy          | SKIPPED
+skipping  | Docker Build & Push              | CI              | SKIPPED
+```
+
+## Evidence: post-PR CI runs and failing check-runs (round 1)
+
+command: gh run list --commit 2005471de677c68edb2ae8862e83391d4ee6c0e9 --json databaseId,workflowName,status,conclusion; gh api repos/RexiAI/recepcionista-ai/commits/2005471de677c68edb2ae8862e83391d4ee6c0e9/check-runs --jq '[.check_runs[] | select(.conclusion=="failure") | {id:.id,name:.name,conclusion:.conclusion}]'
+exit: 0
+at: 2026-11-28T14:24:59Z
+
+```
+46153570657 CI completed success
+46153570860 Security scans completed success
+46153570628 Deploy completed success
+=== failing check-runs:
+[]
+```
+
+## Evidence: post-PR CI Unit Tests log (round 1)
+
+command: gh run view 46153570657 --repo RexiAI/recepcionista-ai --job 141005280033 --log | grep -E "1055 passed|failed|FAILED"
+exit: 0
+at: 2026-11-28T14:25:29Z
+
+```
+Unit Tests	Run uv run pytest --cov=app --cov-report=term --cov-report=xml --cov-fail-under="$COVERAGE_FLOOR"	2026-11-28T14:20:05.1982443Z 1055 passed, 1 skipped, 28 deselected in 346.09s (0:05:46)
+```
+
+## Phase routing
+
+Round 1 is green, so the phase-2 loop ends here and phase 3 (deploy verification) is not blocked by
+CI. Nothing to hand back to an implementer; no commit, push or merge was made by this stage.
+
+## Quality gates
+
+# 30-report — 015-voice-barge-in (stage 5a, Mutation Runner)
+
+Pipeline mode: full. Conformance tier: mvp (README.md line 8). Branch: `spec/015-voice-barge-in`.
+
+## Verifier verdict (carried forward)
+
+PASS — `25-verification.md`, re-verification **attempt 2, phase 1**. Attempt 1 FAILed on
+gate IDs `unaccounted` and `test-suite`; both closed at attempt 2 (`unaccounted`: `_stop_in_flight`
+now awaits the replaced turn so it settles and `abandon_turn` keeps its tool exchanges;
+`test-suite`: green on a quiet host, 1056 tests / 1055 passed / 1 skip / 0 failed / 0 errors).
+
+## Mutation score
+
+**skipped — `mvp` tier.** Mutation testing is a `production`-tier gate
+(`docs/spec-pipeline/mutation-runner.md`; `docs/spec-pipeline/coder.md` §Conformance tiers; the
+tier table marks "Architect — mutation testing: skip" for `mvp`). No scope pass, no survivor pass,
+no mutation-kill tests written, and no `reports/mutation/mutation.json` exists in this worktree.
+
+## Evidence: tier determination (why mutation was skipped)
+
+command: grep -in "conformance tier" README.md
+exit: 0
+at: 2026-11-28T14:12:45Z
+
+```
+8:- **Conformance tier: mvp**
+```
+
+## Equivalent mutants
+
+none — mutation testing did not run (mvp tier), so there are no survivors and no mutants to
+classify as equivalent.
+
+## Complexity summary (carried from the Refactorer, re-recorded by the Verifier)
+
+command: uv run ruff check --select C90 app tests
+exit: 0
+at: 2026-11-28T14:07:54Z
+
+```
+All checks passed!
+```
+
+`pyproject.toml` enables `C90` with `mccabe.max-complexity = 6`; `uv run ruff check .` also exited 0
+after the attempt-1 fix. Design-principles gate (`.standards/scripts/check-code-principles.sh
+-BaseRef origin/main --json`) exited 0 with **0 FAIL, 5 WARN**, all advisory and all
+pre-existing shapes: `OutputTap.__init__` moved-block duplication (`output_tap.py:19`), 7 `isinstance`
+checks in `processors.py`, `CallSession` >3 params (`media_pipeline.py:96`), `CallProcessor` noise
+word (`processors.py:52`), `_speak` >3 params (`processors.py:203`). Carried as WARNs, not blockers.
+
+## Final test status (full suite, one final time)
+
+Reuse decision — mutation testing is skipped at `mvp` tier, so no mutation-kill work added tests and
+the worktree is unchanged since the Verifier's attempt-2 run. The reuse check passed, so the
+Verifier's run is reused verbatim (`docs/spec-pipeline/mutation-runner.md §Full suite, one final
+time`, branch 3). No test command was executed a second time.
+
+## Evidence: final test status reuse check
+
+command: .standards/scripts/test-run-reuse.sh --check specs/015-voice-barge-in/25-verification.md
+exit: 0
+at: 2026-11-28T14:12:36Z
+
+```
+REUSE 0b5ed072ddca0cfbca9e34aef5414958e6ece5b1aa712735b21281cd1de65e56
+```
+
+The hash matches the attempt-2 `Test-run hash:` exactly: the tree is the one the full suite already
+ran on.
+
+## Evidence: full test suite (reused)
+
+command: .standards/scripts/agent-test-summary.sh --run /tmp/opencode/pipeline/015-voice-barge-in-verifier-full-test-suite-attempt2.log -- uv run pytest --junitxml=/tmp/opencode/pipeline/full-attempt2.xml
+exit: 0
+at: 2026-11-28T13:58:28Z
+reused-from: 25-verification.md §Evidence: full test suite (test-run hash 0b5ed072ddca0cfbca9e34aef5414958e6ece5b1aa712735b21281cd1de65e56)
+
+```
+1055 passed, 1 skipped, 28 deselected in 517.75s (0:08:37)
+junit: tests=1056 failures=0 errors=0 skipped=1
+```
+
+The single skip is the documented credential-gated e2e hygiene path, not a green substitute for a
+test.
+
+## Authorized merged-test changes (recorded, not hidden)
+
+Three merged spec-008 tests were edited because they encoded the old "no barge-in while the LLM is
+thinking" behaviour; each keeps its AC-008 scenario ID. Authorisation: `10-tasks.md` Task 6,
+confirmed by the Verifier (§Evidence: merged-test diff authorisation), recorded in
+`45-decisions.md:8-41`.
+
+- **AC-008-31** — `tests/e2e/test_s008_voice.py`: docstring rewritten, `assert wire.count("clear") >= 1`
+  added; media/ERROR/`_transcribe` assertions and the ID/function name kept.
+- **AC-008-41** — `tests/unit/test_s008_wiki.py`: phrase `"barge-in mientras piensa el llm"` dropped
+  from the required tuple (other three kept), `assert "no se envía \`clear\`" not in lowered` added.
+- **AC-008-43** — `tests/unit/test_s008_wiki.py`: renamed to
+  `test_s008_ac_008_43_voice_page_states_barge_in_covers_generation` (prefix and ID kept, as
+  `10-tasks.md` Task 6 item 3 states verbatim); now asserts the page contains
+  `"barge-in también mientras el llm piensa"` and that `## Limitaciones` contains no `"barge-in"`.
+
+No other merged test file has a hunk.
+
+## Limitations (carried forward, not fixed here)
+
+- **`book_slot` is not rolled back.** An abandoned turn may already have executed `book_slot`, and
+  nothing cancels that calendar event — cancelling needs a calendar-cancel port that does not exist.
+  Needs a follow-up spec.
+- **The next turn waits for the replaced turn's in-flight LLM round.** `_start_turn` →
+  `_stop_in_flight` awaits the old task inside the frame loop (this is what orders `abandon_turn`
+  before the next `begin_turn`); the wait is bounded by the model client's
+  `REQUEST_TIMEOUT_SECONDS = 10.0` (`app/adapters/voice/selfhosted/llm.py:19`).
+- **Not verified live.** No Twilio / Deepgram / Google credentials were available, so no live call
+  was placed; the credential-gated e2e paths skip with their missing-env-var reason.
+- **Contention flakes.** `test_s011_ac_011_35` (nested e2e `wait_ready` 30 s deadline under host
+  load) and `test_s009_ac_009_14` were seen flaking in this spec's runs; neither occurred in the
+  attempt-2 run. Pre-existing harness behaviour, untouched by this diff — follow-up.
+- **Wiki must be republished after merge.** `scripts/publish_wiki.sh --push` has not been run; the
+  wiki copies under `docs/wiki/` are correct on the branch but the published wiki lags until that
+  command runs post-merge.
+
+## Remediation record
+
+- **Phase 1: BLOCK `unaccounted`** (replaced turn lost its tool exchanges because
+  `CallProcessor._start_turn` force-cancelled the in-flight turn task). Resolved at **phase-1
+  attempt 2** — the Coder's `_stop_in_flight` fix, re-verified PASS in `25-verification.md` §Attempt 2.
+- **Phase 1: BLOCK `test-suite`** (attempt 1, run 1: one pre-existing e2e-hygiene flake in a file this
+  diff does not touch; identical tree re-ran green). Resolved at **phase-1 attempt 2** — the gate is
+  green in the reused attempt-2 run (exit 0, hash `0b5ed072…65e56`).
+- **Phase 2:** none. **Phase 3:** none.
+- Mutation stage: no BLOCK — the gate is skipped by tier, not failed, so no budget was consumed.
+
+Source: `25-verification.md` attempt-1 and attempt-2 sections plus the orchestrator's brief; nothing
+in this record is inferred beyond those two artifacts.
+PR: https://github.com/RexiAI/recepcionista-ai/pull/26 (8 commits)
+
+## 40-deploy.md
+
+# 015 — Voice barge-in: deploy verification (stage 5c)
+
+Phase-3 attempts used: **0 (of 3)**. This stage exited at repo classification: no
+preview deployment was waited on, no build was inspected, no health check and no
+E2E run were executed, so no phase-3 budget was consumed.
+
+Precondition recorded: phase 2 (post-PR CI) is green on PR #26 head
+`2005471de677c68edb2ae8862e83391d4ee6c0e9` — every non-PR-gated check SUCCESS
+(`Build & Release`, `Docker Build & Push`, `Deploy with Kamal` SKIPPED by design in
+the PR context). Phase 3 was therefore allowed to start; it then classified the repo.
+
+## Verdict
+
+Verdict: SKIPPED — Non-frontend repo — deploy verification not applicable
+
+Repo classification: **non-frontend** (Python / FastAPI backend). None of the three
+frontend signals the stage relies on is present — no `vercel.json`, no
+`package.json` declaring Angular / React / Next.js / Ionic, no `.vercel` directory
+(no linked Vercel project). The service is a FastAPI voice/SMS/calendar backend
+(`pyproject.toml`), so Vercel preview verification does not apply. A non-frontend
+repo never fails the deploy gate.
+
+The Kamal/VPS lane that does exist for this repo is the documented unconfigured
+state, not a failure: `.github/workflows/deploy.yml` runs `scripts/deploy-guard.sh`,
+which requires `DEPLOY_HOST`, `DEPLOY_SSH_KEY`, `APP_DOMAIN`, `REGISTRY_HOST`,
+`REGISTRY_TOKEN`; with any missing it prints `deploy skipped: secrets not
+configured`, writes `configured=false`, and exits 0. Repository secrets are empty
+(evidence below), matching the live `Deploy with Kamal = SKIPPED` check run. Build
+status, health check, and E2E are all recorded as **skip**, not pass.
+
+## Evidence: repo classification signals
+
+command: for f in vercel.json package.json .vercel; do [ -e "$f" ] && echo "present: $f" || echo "absent: $f"; done; grep -n '^\s*"fastapi' pyproject.toml
+exit: 0
+at: 2026-11-28T14:26:37Z
+
+```
+absent: vercel.json
+absent: package.json
+absent: .vercel
+9:    "fastapi>=0.115.0",
+```
+
+No `vercel.json`, no `package.json` (so no Angular/React/Next.js/Ionic dependency), no
+`.vercel` link, and an active FastAPI dependency. Classification: non-frontend.
+
+## Evidence: phase-2 CI state on the PR head (precondition for phase 3)
+
+command: gh pr view 26 --repo RexiAI/recepcionista-ai --json headRefOid,isDraft,statusCheckRollup --jq '"head=" + .headRefOid, "draft=" + (.isDraft|tostring), (.statusCheckRollup[] | .workflowName + " / " + .name + " = " + .conclusion)'
+exit: 0
+at: 2026-11-28T14:26:39Z
+
+```
+head=2005471de677c68edb2ae8862e83391d4ee6c0e9
+draft=false
+CI / Unit Tests = SUCCESS
+Deploy / Build image = SUCCESS
+Security scans / security / CodeQL SAST = SUCCESS
+Deploy / Deploy with Kamal = SKIPPED
+CI / Lint & Format = SUCCESS
+Security scans / security / Trivy Filesystem Scan = SUCCESS
+CI / Typecheck = SUCCESS
+CI / Security Scan = SUCCESS
+CI / Contract Tests = SUCCESS
+CI / Integration Tests = SUCCESS
+CI / Build & Release = SKIPPED
+CI / Docker Build & Push = SKIPPED
+```
+
+Phase 2 is green (round 1): no `FAILURE`, `CANCELLED` or `TIMED_OUT` check. The three
+SKIPPED checks are gated on `push` to the default branch, so they are expected on a PR
+and were not treated as failures.
+
+## Evidence: deploy credentials absent (Kamal/VPS lane)
+
+command: gh secret list --repo RexiAI/recepcionista-ai
+exit: 0
+at: 2026-11-28T14:26:41Z
+
+```
+```
+
+Empty output — no repository secrets are configured. Confirms the guard path in
+`scripts/deploy-guard.sh` and the live `Deploy with Kamal = SKIPPED` check run; the
+backend deploy lane is intentionally unconfigured until a VPS exists.
+
+## Recorded statuses
+
+| Field | Value |
+|---|---|
+| Deploy URL | none — no Vercel project linked, no backend host configured |
+| Build status | skip (non-frontend repo; image build is the separate GHCR lane, SUCCESS on PR) |
+| Health check | skip (no live deployment to check) |
+| E2E verdict | skip (see note below) |
+| Timestamp | 2026-11-28T14:26:41Z |
+| Phase-3 attempt count | 0 of 3 |
+| Verdict | SKIPPED — Non-frontend repo — deploy verification not applicable |
+
+E2E note: the agentic E2E standard (`skills/e2e-testing/SKILL.md`) and the
+`e2e-runner` delegation cover TS/Node and React Native child repos; this repo is
+Python/FastAPI and its E2E layer runs under the Python standard
+(`language-specific/python/TESTING.md` §E2E) in the weekly CI lane. No live preview
+URL exists to point an E2E run at, so none was launched against a local dev server.
+
+## Working-tree observation (not a stop for this stage)
+
+At entry the worktree carried two dirty paths, both pipeline-owned tail artifacts:
+`runs.jsonl` (+1 line, the append-only ledger stage 5d commits) and
+`specs/015-voice-barge-in/25-verification.md` (+93 lines, the stage-4 report). No
+stash, commit, or revert was performed; this file is the only write made by stage 5c.
+
+## Next stage
+
+Stage 5d (Archiver) may run: this file carries a recorded skip, which the pipeline
+accepts in place of a PASS.
+
+## 45-decisions.md
+
+Condition: Pipeline mode for /tmp/opencode/ra-015/specs/015-voice-barge-in
+Options: lite, full
+Chosen: full
+Why: classifier: 32 named path(s) include '.venv/lib/python3.12/site-packages/pipecat/', outside docs/, specs/, *.md and scripts/
+Reversibility: append a new entry with an explicit lite or full token
+At: 2026-11-28T11:39:04Z
+
+## Merged-test edits (authorised by 10-tasks.md Task 6)
+
+These three merged tests recorded the old behaviour. Each keeps its AC-008 scenario ID.
+No other merged test changed.
+
+### 1. tests/e2e/test_s008_voice.py — AC-008-31
+
+`test_s008_ac_008_31_utterance_during_llm_thinking`
+
+Before: docstring "Known limitation: no ``clear`` is sent while the LLM is thinking."; assertions
+`wire.count("media") > 0`, no ERROR record, `_transcribe(pcm, rate)`.
+
+After: docstring "A second caller utterance interrupts the reply being generated; the call ends
+cleanly."; assertions `wire.count("media") > 0`, `wire.count("clear") >= 1`, no ERROR record,
+`_transcribe(pcm, rate)`.
+
+### 2. tests/unit/test_s008_wiki.py — AC-008-41
+
+`test_s008_ac_008_41_operations_covers_env_vars_and_limitations`
+
+Before: required-phrase tuple was ("barge-in mientras piensa el llm", "la firma de twilio media
+streams", "deepgram/google en vivo", "cal.com plan gratuito").
+
+After: the tuple keeps the same three phrases minus "barge-in mientras piensa el llm", and the
+test adds `assert "no se envía \`clear\`" not in lowered`.
+
+### 3. tests/unit/test_s008_wiki.py — AC-008-43
+
+Before: `test_s008_ac_008_43_voice_page_states_the_barge_in_limitation` asserted the voice page's
+`## Limitaciones` section contained "barge-in" and "llm piensa".
+
+After: renamed to `test_s008_ac_008_43_voice_page_states_barge_in_covers_generation`; asserts the
+page contains "barge-in también mientras el llm piensa" and that its `## Limitaciones` section
+contains no "barge-in".
+
+
