@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import threading
-import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import replace
@@ -15,14 +14,17 @@ import uvicorn
 from app.adapters.voice.selfhosted.media_pipeline import default_media_deps
 from app.core.config import Settings
 from app.main import create_app
+from tests.support import readiness
 from tests.support.deploy import ROOT
 
 START_TIMEOUT_FOR_IDLE_TEST = 300.0
 
 
 @contextmanager
-def real_app(tmp_path: Path, start_timeout: float = 10.0) -> Iterator[str]:
-    """The real FastAPI app under uvicorn on a free local port; yields its base URL."""
+def real_app(
+    tmp_path: Path, start_timeout: float = 10.0, *, ready_deadline: float | None = None
+) -> Iterator[str]:
+    """The real FastAPI app under uvicorn on an owned socket; yields its base URL."""
     tenants = tmp_path / "tenants"
     tenants.mkdir()
     (tenants / "default.yml").write_text(
@@ -35,18 +37,17 @@ def real_app(tmp_path: Path, start_timeout: float = 10.0) -> Iterator[str]:
     )
     media = replace(default_media_deps(), start_timeout_seconds=start_timeout)
     app = create_app(settings, media=media)
-    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="error"))
-    thread = threading.Thread(target=server.run, daemon=True)
-    thread.start()
-    deadline = time.monotonic() + 20
-    while not server.started and time.monotonic() < deadline:
-        time.sleep(0.05)
-    port = server.servers[0].sockets[0].getsockname()[1]
-    try:
-        yield f"http://127.0.0.1:{port}"
-    finally:
-        server.should_exit = True
-        thread.join(timeout=10)
+    with readiness.listening_socket() as sock:
+        server = uvicorn.Server(uvicorn.Config(app, log_level="error"))
+        thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
+        thread.start()
+        base = readiness.url_for(sock)
+        try:
+            readiness.wait_http_ready(f"{base}/health", ready_deadline, alive=thread.is_alive)
+            yield base
+        finally:
+            server.should_exit = True
+            thread.join(timeout=10)
 
 
 Route = Callable[[str, str, dict[str, str]], int]

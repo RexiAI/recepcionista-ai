@@ -12,17 +12,16 @@ import pytest
 from argon2 import PasswordHasher
 
 from tests.e2e.harness import (
-    LOCALHOST,
     SERVER_LOGS,
     base_tenant,
     calcom_access_probe,
-    free_port,
     launch,
     new_run_id,
     server_env,
     uvicorn_command,
     write_tenant,
 )
+from tests.support.readiness import listening_socket, url_for
 
 ADMIN_TENANT = "e2eadmin"
 ADMIN_HASH_VAR = "E2E_ADMIN_PASSWORD_HASH"
@@ -49,7 +48,6 @@ def live_server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[LiveServer
     password, secret = secrets.token_urlsafe(12), secrets.token_urlsafe(24)
     data = base_tenant(ADMIN_TENANT, admin={"password_hash_env": ADMIN_HASH_VAR})
     tenant_file = write_tenant(tmp / "tenants", data)
-    port = free_port()
     env = server_env(
         tmp,
         {
@@ -57,9 +55,16 @@ def live_server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[LiveServer
             "RECEPTIONIST_ADMIN_SESSION_SECRET": secret,
         },
     )
-    base = f"http://{LOCALHOST}:{port}"
-    with launch(uvicorn_command(port), env, f"{base}/health", tmp / "server.log"):
-        yield LiveServer(base, ADMIN_TENANT, tenant_file, password, secret)
+    with listening_socket() as sock:
+        base = url_for(sock)
+        with launch(
+            uvicorn_command(sock),
+            env,
+            f"{base}/health",
+            tmp / "server.log",
+            pass_fds=(sock.fileno(),),
+        ):
+            yield LiveServer(base, ADMIN_TENANT, tenant_file, password, secret)
 
 
 @pytest.fixture(scope="session")
