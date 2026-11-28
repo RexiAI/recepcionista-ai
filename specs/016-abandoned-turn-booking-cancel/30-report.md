@@ -179,3 +179,4 @@ Source: `25-verification.md` attempt information and the orchestrator's `runs.js
 
 GREEN (mutation gate skipped by `mvp` tier; reused full suite green). No commit, no push, no PR —
 that is stage 5b's job.
+PR: https://github.com/RexiAI/recepcionista-ai/pull/28 (8 commits)
