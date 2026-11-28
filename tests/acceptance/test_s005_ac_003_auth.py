@@ -12,6 +12,7 @@ from app.core.tenant_loader import load_tenants
 from app.domain.admin_catalog import ES
 from app.domain.errors import TenantConfigError
 from app.main import create_app
+from app.services.admin_auth import COOKIE_NAME
 from tests.support.admin import ADMIN_PASSWORD, AdminRig, admin_rig, tenant_yaml
 
 LOGIN = "/v1/admin/acme/login"
@@ -106,6 +107,9 @@ def test_s005_ac_003_07_logout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
 
     assert logout.status_code == 303
     assert after.status_code == 303 and after.headers["location"] == LOGIN
+    cookie = logout.headers["set-cookie"].lower()
+    assert cookie.startswith(f"{COOKIE_NAME}=")
+    assert "max-age=0" in cookie or "expires=thu, 01 jan 1970" in cookie
 
 
 def test_s005_ac_003_08_login_page_bilingual(

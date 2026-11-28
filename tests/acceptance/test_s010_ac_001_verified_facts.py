@@ -54,7 +54,7 @@ def test_s010_ac_001_02_example_config_uses_the_verified_model_id() -> None:
     assert config.voice.selfhosted.llm.model == model_id()
 
 
-def test_s010_ac_001_03_slow_ttft_documents_the_groq_option() -> None:
+def test_s010_slow_ttft_documents_the_groq_option() -> None:
     p95 = int(re.search(r"TTFT p95:\s*(\d+) ms", section()).group(1))  # type: ignore[union-attr]
     comments = EXAMPLE.read_text(encoding="utf-8")
 

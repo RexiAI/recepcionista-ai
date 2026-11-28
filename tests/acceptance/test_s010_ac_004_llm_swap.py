@@ -48,7 +48,7 @@ def with_selfhosted_llm(provider: str) -> dict[str, object]:
     return {"voice": data["voice"]}
 
 
-def test_s010_ac_004_03_no_provider_branching_in_selection() -> None:
+def test_s010_no_provider_branching_in_selection() -> None:
     registry = default_llm_registry()
 
     assert registry.is_registered("deepseek") and registry.is_registered("groq")
