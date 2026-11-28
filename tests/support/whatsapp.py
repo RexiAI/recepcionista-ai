@@ -96,10 +96,13 @@ class FakeCalendar:
         self.cancel_error: CalendarError | None = None
         self.booked: list[tuple[Slot, CallerDetails]] = []
         self.cancels: list[str] = []
+        # Spec 014: a booking-link tenant must never reach the calendar, so callers assert no list.
+        self.listed: list[str | None] = []
 
     def list_free_slots(
         self, start: datetime, end: datetime, staff_id: str | None = None
     ) -> CalendarSlotsResult:
+        self.listed.append(staff_id)
         if self.list_error is not None:
             return Err(self.list_error)
         return Ok([s for s in self.slots if staff_id is None or s.staff_id == staff_id])
@@ -131,6 +134,7 @@ class WaRig:
     sms: InMemorySmsGateway
     store: WhatsappStore
     conversations: ConversationStore
+    session: Session
     now: datetime = NOW
     clock: Callable[[], datetime] = field(init=False)
 
@@ -162,8 +166,15 @@ def build_rig(session: Session, **overrides: Any) -> WaRig:
     tenant = TenantContainer(
         config=config, calendar=calendar, messaging=messaging, sms=sms, voice=None
     )
-    stores = (WhatsappStore(session), ConversationStore(session))
-    return WaRig(tenant, calendar, messaging, sms, *stores)
+    return WaRig(
+        tenant=tenant,
+        calendar=calendar,
+        messaging=messaging,
+        sms=sms,
+        store=WhatsappStore(session),
+        conversations=ConversationStore(session),
+        session=session,
+    )
 
 
 @contextmanager

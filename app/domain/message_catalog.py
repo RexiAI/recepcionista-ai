@@ -10,6 +10,7 @@ class Messages:
     """Every localized string the WhatsApp follow-up sends."""
 
     see_slots: str
+    booking_link: str
     yes: str
     no: str
     count_on_you: str
@@ -37,6 +38,7 @@ class Messages:
 
 SPANISH = Messages(
     see_slots="Ver citas",
+    booking_link="Reserva tu cita aquí: {booking_url}",
     yes="Sí",
     no="No",
     count_on_you="¿Contamos contigo?",
@@ -67,6 +69,7 @@ SPANISH = Messages(
 
 ENGLISH = Messages(
     see_slots="See slots",
+    booking_link="Book your appointment here: {booking_url}",
     yes="Yes",
     no="No",
     count_on_you="Can we count on you?",

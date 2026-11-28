@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 from typing import Annotated, Any, Literal, get_args
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import pycountry
@@ -165,6 +166,8 @@ class TenantConfig(_Strict):
     locale: Annotated[str, StringConstraints(pattern=_LOCALE_PATTERN)]
     country: Annotated[str, StringConstraints(pattern=_ALPHA2_REGION)]
     contact_mode: ContactMode
+    # The tenant's own booking page; any https host is valid (spec 012: no vendor literal here).
+    booking_url: str | None = None
     calendar: CalendarSettings
     whatsapp: WhatsappSettings
     voice: VoiceSettings | None = None
@@ -201,6 +204,16 @@ class TenantConfig(_Strict):
         if len(value) > 3 and region.isalpha() and len(region) == 2:
             if pycountry.countries.get(alpha_2=region) is None:
                 raise ValueError(f"region {region!r} is not an ISO-3166-1 country")
+        return value
+
+    @field_validator("booking_url")
+    @classmethod
+    def _booking_url_is_absolute_https(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        parsed = urlsplit(value)
+        if parsed.scheme != "https" or not parsed.hostname:
+            raise ValueError("must be an absolute https URL with a non-empty host")
         return value
 
     def _phone_fields(self) -> Iterator[tuple[str, str]]:
@@ -253,17 +266,22 @@ class TenantConfig(_Strict):
             yield ("whatsapp", "templates", FOLLOWUP_TEMPLATE), "required for meta_cloud", None
 
     def _routing_problems(self) -> Iterator[tuple[tuple[str, ...], str, Any]]:
-        has_number = self.telephony is not None and self.telephony.phone_number is not None
-        if self.contact_mode == "whatsapp_followup" and not has_number:
+        """A whatsapp_followup tenant needs a number to receive the customer's reply."""
+        number = self.telephony.phone_number if self.telephony else None
+        if self.contact_mode == "whatsapp_followup" and number is None:
             yield ("telephony", "phone_number"), "required for whatsapp_followup", None
-        has_price = any(m.price_minor_units is not None for m in self.staff)
-        if has_price and not (self.business and self.business.currency):
+
+    def _price_problems(self) -> Iterator[tuple[tuple[str, ...], str, Any]]:
+        """A staff price is quoted to the customer, so its currency must be set."""
+        priced = any(member.price_minor_units is not None for member in self.staff)
+        if priced and not (self.business and self.business.currency):
             yield ("business", "currency"), "required when a staff price is set", None
 
     def _whatsapp_problems(self) -> Iterator[tuple[tuple[str, ...], str, Any]]:
         """Every way a meta_cloud block, follow-up routing, or a price is incomplete."""
         yield from self._meta_cloud_problems()
         yield from self._routing_problems()
+        yield from self._price_problems()
 
     @model_validator(mode="after")
     def _whatsapp_is_complete(self) -> TenantConfig:
