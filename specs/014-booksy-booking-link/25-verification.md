@@ -213,3 +213,229 @@ rebase is routed to the PR Opener.
 
 record-gate-run.sh appended on 2026-11-28T14:52:39Z (exit 0):
 {"specSlug":"014-booksy-booking-link","gatesFailed":[],"warnings":0,"durationSec":555,"outcome":"pass","loopCount":0,"phase1Retries":0,"phase2Retries":0,"runId":"fc66e48b-fef9-425c-a9c8-d65fe9cd5b4e"}
+
+---
+
+# Re-verification — attempt 2, phase 1 (scoped: human-approved e2e addition)
+
+Attempt: attempt 2, phase 1 (`SPEC_LOOP_COUNT=0`, `SPEC_PHASE1_RETRIES=0`, `SPEC_PHASE2_RETRIES=0`).
+Scope: the two uncommitted paths only — `tests/e2e/test_s014_booking_link.py` (new, untracked)
+and `tests/e2e/flow.py` (keyword-only `wrap_calendar` hook, default `None`). Re-run: default
+suite + deselection, e2e skip-with-reason, spec 008 e2e callers, `mypy --strict`/`ruff`,
+traceability, design-principles, vendor-host literal, spot check, unaccounted diff.
+Untouched attempt-1 gates stand: attempt-1 evidence above is unchanged.
+
+## Verdict (attempt 2): PASS
+
+Failing gate IDs: none. Every re-run gate exited 0, no FAIL line, no tooling failure.
+Warnings recorded, not stops:
+
+- W1 (test-suite): 1 skipped — `tests/unit/test_s008_repo_hygiene.py:27`, reason
+  `missing env var(s): E2E_RECIPIENT_PHONE`. Pre-existing spec 008 env guard (AC-008-08 asserts
+  the skip); the file is unmodified by this addition. Identical to attempt-1 W1; the suite exits 0.
+- W2 (design-principles): 0 FAIL, 95 WARN (exit 0, `mvp` tier — Python findings are WARN-only per
+  ADR 0006 D6). All 95 are pre-existing tree-wide signals; zero mention the two changed files
+  (`grep -c "test_s014_booking_link\|tests/e2e/flow.py"` over the JSON → 0). WARN count fell from
+  attempt 1's 99 because `origin/main` (spec 015) was merged into the branch at `fa1696c`.
+
+Observation (not a finding): the new e2e test is named for AC-014-14 but asserts that scenario's
+real-provider Then clauses (exact one text carrying the configured URL verbatim, no list, no
+calendar call); the token/state Then clauses remain asserted by the acceptance test
+`tests/acceptance/test_s014_booking_flow_link.py`, not this lane. Stated in the test docstring as
+the deliberate real-provider split. No vendor host appears in either changed file: the URL comes
+only from `E2E_BOOKING_URL`.
+
+## Evidence: e2e skip without env (attempt 2)
+
+command: uv run pytest -m e2e tests/e2e/test_s014_booking_link.py -rs
+exit: 0
+at: 2026-11-28T15:41:56Z
+
+s                                                                        [100%]
+=========================== short test summary info ============================
+SKIPPED [1] tests/e2e/test_s014_booking_link.py:100: missing env var(s): E2E_BOOKING_URL, E2E_MESSAGING_FOLLOWUP_TEMPLATE, E2E_MESSAGING_PHONE_NUMBER_ID, E2E_RECIPIENT_PHONE, RECEPTIONIST_MESSAGING_ACCESS_TOKEN, RECEPTIONIST_MESSAGING_APP_SECRET, RECEPTIONIST_TELEPHONY_AUTH_TOKEN
+1 skipped in 0.22s
+
+## Evidence: spec 008 e2e callers unaffected (attempt 2)
+
+command: uv run pytest -m e2e tests/e2e/test_s008_flows.py -rs; uv run pytest -m e2e tests/e2e/ --collect-only -q
+exit: 0
+at: 2026-11-28T15:42:01Z
+
+ssssssssss                                                               [100%]
+=========================== short test summary info ============================
+SKIPPED [1] tests/e2e/test_s008_flows.py:69: missing env var(s): E2E_MESSAGING_FOLLOWUP_TEMPLATE, E2E_MESSAGING_PHONE_NUMBER_ID, E2E_RECIPIENT_PHONE, RECEPTIONIST_MESSAGING_ACCESS_TOKEN, RECEPTIONIST_MESSAGING_APP_SECRET, RECEPTIONIST_TELEPHONY_AUTH_TOKEN
+SKIPPED [1] tests/e2e/test_s008_flows.py:74: missing env var(s): E2E_MESSAGING_FOLLOWUP_TEMPLATE, E2E_MESSAGING_PHONE_NUMBER_ID, E2E_RECIPIENT_PHONE, RECEPTIONIST_MESSAGING_ACCESS_TOKEN, RECEPTIONIST_MESSAGING_APP_SECRET, RECEPTIONIST_TELEPHONY_AUTH_TOKEN
+SKIPPED [1] tests/e2e/test_s008_flows.py:80: missing env var(s): E2E_MESSAGING_FOLLOWUP_TEMPLATE, E2E_MESSAGING_PHONE_NUMBER_ID, E2E_RECIPIENT_PHONE, RECEPTIONIST_MESSAGING_ACCESS_TOKEN, RECEPTIONIST_MESSAGING_APP_SECRET, RECEPTIONIST_TELEPHONY_AUTH_TOKEN
+SKIPPED [1] tests/e2e/test_s008_flows.py:89: missing env var(s): E2E_MESSAGING_FOLLOWUP_TEMPLATE, E2E_MESSAGING_PHONE_NUMBER_ID, E2E_RECIPIENT_PHONE, RECEPTIONIST_MESSAGING_ACCESS_TOKEN, RECEPTIONIST_MESSAGING_APP_SECRET, RECEPTIONIST_TELEPHONY_AUTH_TOKEN
+SKIPPED [1] tests/e2e/test_s008_flows.py:100: missing env var(s): E2E_MESSAGING_FOLLOWUP_TEMPLATE, E2E_MESSAGING_PHONE_NUMBER_ID, E2E_RECIPIENT_PHONE, RECEPTIONIST_MESSAGING_ACCESS_TOKEN, RECEPTIONIST_MESSAGING_APP_SECRET, RECEPTIONIST_TELEPHONY_AUTH_TOKEN
+SKIPPED [1] tests/e2e/support.py:73: missing env var(s): E2E_MESSAGING_FOLLOWUP_TEMPLATE, E2E_MESSAGING_PHONE_NUMBER_ID, E2E_RECIPIENT_PHONE, RECEPTIONIST_MESSAGING_ACCESS_TOKEN, RECEPTIONIST_MESSAGING_APP_SECRET, RECEPTIONIST_TELEPHONY_AUTH_TOKEN
+SKIPPED [1] tests/e2e/test_s008_flows.py:114: missing env var(s): E2E_MESSAGING_FOLLOWUP_TEMPLATE, E2E_MESSAGING_PHONE_NUMBER_ID, E2E_RECIPIENT_PHONE, RECEPTIONIST_MESSAGING_ACCESS_TOKEN, RECEPTIONIST_MESSAGING_APP_SECRET, RECEPTIONIST_TELEPHONY_AUTH_TOKEN
+SKIPPED [1] tests/e2e/test_s008_flows.py:119: missing env var(s): E2E_MESSAGING_FOLLOWUP_TEMPLATE, E2E_MESSAGING_PHONE_NUMBER_ID, E2E_RECIPIENT_PHONE, RECEPTIONIST_MESSAGING_ACCESS_TOKEN, RECEPTIONIST_MESSAGING_APP_SECRET, RECEPTIONIST_TELEPHONY_AUTH_TOKEN
+SKIPPED [1] tests/e2e/test_s008_flows.py:127: missing env var(s): E2E_MESSAGING_FOLLOWUP_TEMPLATE, E2E_MESSAGING_PHONE_NUMBER_ID, E2E_RECIPIENT_PHONE, RECEPTIONIST_MESSAGING_ACCESS_TOKEN, RECEPTIONIST_MESSAGING_APP_SECRET, RECEPTIONIST_TELEPHONY_AUTH_TOKEN
+SKIPPED [1] tests/e2e/test_s008_flows.py:133: missing env var(s): E2E_MESSAGING_FOLLOWUP_TEMPLATE, E2E_MESSAGING_PHONE_NUMBER_ID, E2E_RECIPIENT_PHONE, RECEPTIONIST_MESSAGING_ACCESS_TOKEN, RECEPTIONIST_MESSAGING_APP_SECRET, RECEPTIONIST_TELEPHONY_AUTH_TOKEN
+10 skipped in 0.15s
+tests/e2e/test_s008_admin.py: 3
+tests/e2e/test_s008_calendar.py: 5
+tests/e2e/test_s008_flows.py: 10
+tests/e2e/test_s008_harness.py: 2
+tests/e2e/test_s008_voice.py: 3
+tests/e2e/test_s011_real_providers.py: 5
+tests/e2e/test_s014_booking_link.py: 1
+
+All e2e modules import and collect (29 tests). `flow_app` gained only a keyword-only parameter
+with default `None`, so the two `test_s008_flows.py` callers (`flow_app(tmp_path, data, run_id)`)
+are source-compatible; they skip on credentials, not on a signature error. Registry construction
+is unchanged when `wrap_calendar is None` (`replace(tenant, messaging=gateway)`).
+
+## Evidence: full test suite (attempt 2)
+
+command: .standards/scripts/agent-test-summary.sh --run /tmp/pipeline/014-booksy-booking-link-verifier-test-suite-r2.log -- uv run pytest
+exit: 0
+at: 2026-11-28T15:42:56Z
+Test-run hash: b5e2c55af0323c0c6815d84a7aa2d13dba8e5a28c6ac34fa1224ebe8e977f00f
+(pre-run hash captured 2026-11-28T15:42:53Z: b5e2c55af0323c0c6815d84a7aa2d13dba8e5a28c6ac34fa1224ebe8e977f00f — identical; no worktree change during the run)
+
+SUMMARY: mode=run exit=0 signal=0 log_lines=17 log=/tmp/pipeline/014-booksy-booking-link-verifier-test-suite-r2.log
+1102 passed, 1 skipped, 29 deselected in 575.70s (0:09:35)
+Deselected 29 = the pyproject `-m 'not e2e'` exclusion (28 before this addition, 29 now); the new
+test is deselected by default, never collected. `--strict-markers` is active, so no typo'd marker
+could hide it.
+The single skip was identified with `uv run pytest -q -rs tests/unit/test_s008_repo_hygiene.py`
+(2026-11-28T15:52:45Z, exit 0): `SKIPPED [1] tests/unit/test_s008_repo_hygiene.py:27: missing env
+var(s): E2E_RECIPIENT_PHONE` — the pre-existing spec 008 guard (W1).
+full log: §Raw log: full test suite (attempt 2)
+
+Supporting static gates (same check, real runs, 2026-11-28T15:42:09Z):
+- `uv run mypy --strict app tests` → exit 0, "Success: no issues found in 322 source files"
+- `uv run ruff check .` → exit 0, "All checks passed!"
+- `uv run ruff check tests/e2e/flow.py tests/e2e/test_s014_booking_link.py` → exit 0, "All checks passed!"
+
+## Evidence: complexity gate (attempt 2)
+
+command: uv run ruff check --select C901 app tests; uv run ruff check tests/e2e/flow.py tests/e2e/test_s014_booking_link.py
+exit: 0
+at: 2026-11-28T15:42:09Z
+
+All checks passed!
+All checks passed!
+(pyproject: `[tool.ruff.lint] select` includes "C90"; `[tool.ruff.lint.mccabe] max-complexity = 6`.)
+
+## Evidence: scenario traceability (attempt 2)
+
+command: .standards/scripts/check-scenario-traceability.sh --spec 014-booksy-booking-link --json
+exit: 0
+at: 2026-11-28T15:42:12Z
+
+{
+  "checks": [1, 2],
+  "passes": ["AC-014-01 — traced to a test", "AC-014-02 — traced to a test", "AC-014-03 — traced to a test", "AC-014-04 — traced to a test", "AC-014-05 — traced to a test", "AC-014-06 — traced to a test", "AC-014-07 — traced to a test", "AC-014-08 — traced to a test", "AC-014-09 — traced to a test", "AC-014-10 — traced to a test", "AC-014-11 — traced to a test", "AC-014-12 — traced to a test", "AC-014-13 — traced to a test", "AC-014-14 — traced to a test", "AC-014-15 — traced to a test", "AC-014-16 — traced to a test", "AC-014-17 — traced to a test", "AC-014-18 — traced to a test"],
+  "fails": []
+}
+
+Delta: none — all 18 scenarios still traced, including AC-014-14, which the new e2e test also
+names (`test_s014_ac_014_14_sandbox_cita_replies_with_the_link_and_skips_the_calendar`).
+
+## Evidence: design-principles gate (attempt 2)
+
+command: .standards/scripts/check-code-principles.sh --json
+exit: 0
+at: 2026-11-28T15:42:15Z
+
+{
+  "tier": "mvp",
+  "gates": ["complexity", "dry", "yagni", "solid", "component-per-file", "property-tests", "comments", "naming", "null-discipline"],
+  "fails": [],
+  "warns": [{ "message": "Cyclomatic complexity >6 (python): ./app/services/whatsapp_booking.py:50:59:_price_line:CC=7 [approximate heuristic — comprehension/decorator forms can inflate the count; ADR 0006 warn phase]", "file": "./app/services/whatsapp_booking.py", "line": "50" }, { "message": "Cyclomatic complexity >6 (python): ./app/services/booking_tools.py:107:121:_find_slots:CC=8 [approximate heuristic — comprehension/decorator forms can inflate the count; ADR 0006 warn phase]", "file": "./app/services/booking_tools.py", "line": "107" }, { "message": "Cyclomatic complexity >6 (python): ./app/adapters/voice/selfhosted/llm.py:104:118:build:CC=7 [approximate heuristic — comprehension/decorator forms can inflate the count; ADR 0006 warn phase]", "file": "./app/adapters/voice/selfhosted/llm.py", "line": "104" }, { "message": "Cyclomatic complexity >6 (python): ./app/adapters/messaging/meta_inbound.py:25:37:_reply:CC=12 [approximate heuristic — comprehension/decorator forms can inflate the count; ADR 0006 warn phase]", "file": "./app/adapters/messaging/meta_inbound.py", "line": "25" }, { "message": "Cyclomatic complexity >6 (python): ./app/adapters/messaging/meta_inbound.py:37:44:_profile_name:CC=7 [approximate heuristic — comprehension/decorator forms can inflate the count; ADR 0006 warn phase]", "file": "./app/adapters/messaging/meta_inbound.py", "line": "37" }, { "message": "Cyclomatic complexity >6 (python): ./app/adapters/messaging/meta_inbound.py:69:82:inbound_events:CC=7 [approximate heuristic — comprehension/decorator forms can inflate the count; ADR 0006 warn phase]", "file": "./app/adapters/messaging/meta_inbound.py", "line": "69" }, { "message": "Possible duplication (3x identical 4-line block, first at ./app/adapters/messaging/in_memory.py:50): to: str, /template_name: str, /params: Mapping[str, str], /self,", "file": "./app/adapters/messaging/in_memory.py", "line": "50" }, { "message": "Possible duplication (3x identical 4-line block, first at ./app/adapters/messaging/in_memory.py:51): template_name: str, /params: Mapping[str, str], /buttons: Sequence[Button] = (), /to: str,", "file": "./app/adapters/messaging/in_memory.py", "line": "51" }, { "message": "Possible duplication (3x identical 4-line block, first at ./app/adapters/messaging/in_memory.py:49): self, /to: str, /template_name: str, /def send_template(", "file": "./app/adapters/messaging/in_memory.py", "line": "49" }, { "message": "Possible duplication (3x identical 4-line block, first at ./app/adapters/calendar/calcom.py:59): if isinstance(sent, Err): /return sent /try: /)", "file": "./app/adapters/calendar/calcom.py", "line": "59" }, { "message": "Possible duplication (2x identical 4-line block, first at ./app/adapters/messaging/in_memory.py:12): validate_rows, /) /from app.domain.ports import MessagingResult /validate_buttons,", "file": "./app/adapters/messaging/in_memory.py", "line": "12" }, { "message": "Possible duplication (2x identical 4-line block, first at ./app/api/routers/inbox.py:119): tenant = _tenant(container, token) /conv = _handed_off(store, tenant, digits) /form = await _form(request) /) -> Response:", "file": "./app/api/routers/inbox.py", "line": "119" }, { "message": "Possible duplication (2x identical 4-line block, first at ./app/adapters/voice/selfhosted/output_tap.py:19): super().__init__() /self._session = session /self._flow = flow /def __init__(self, session: CallSession, flow: CallFlow) -> None:", "file": "./app/adapters/voice/selfhosted/output_tap.py", "line": "19" }, { "message": "Possible duplication (2x identical 4-line block, first at ./app/api/routers/inbox.py:116): store: ConversationStoreDep, /lang: LangQuery = None, /) -> Response: /container: ContainerDep,", "file": "./app/api/routers/inbox.py", "line": "116" }, { "message": "Possible duplication (2x identical 4-line block, first at ./app/api/routers/inbox.py:114): request: Request, /container: ContainerDep, /store: ConversationStoreDep, /digits: str,", "file": "./app/api/routers/inbox.py", "line": "114" }, { "message": "Possible duplication (2x identical 4-line block, first at ./app/api/routers/meta_webhooks.py:55): raise ApiError(400, \"INVALID_PAYLOAD\", \"body is not valid JSON\") from None /if not isinstance(payload, dict): /raise ApiError(400, \"INVALID_PAYLOAD\", \"body must be a JSON object\") /except ValueError:", "file": "./app/api/routers/meta_webhooks.py", "line": "55" }, { "message": "SRP: possible god file (python) — ./app/core/tenant_config.py: 322 lines, 20 methods (split by responsibility)", "file": "./app/core/tenant_config.py", "line": "" }, { "message": "SRP: possible god file (python) — ./app/core/tenant_factories.py: 145 lines, 18 methods (split by responsibility)", "file": "./app/core/tenant_factories.py", "line": "" }, { "message": "SRP: possible god file (python) — ./app/domain/ports.py: 102 lines, 16 methods (split by responsibility)", "file": "./app/domain/ports.py", "line": "" }, { "message": "LSP: 5 isinstance checks in one file (python) — ./app/services/booking_tools.py (suggests broken substitutability or type dispatch)", "file": "./app/services/booking_tools.py", "line": "" }, { "message": "LSP: 3 isinstance checks in one file (python) — ./app/services/booking_service.py (suggests broken substitutability or type dispatch)", "file": "./app/services/booking_service.py", "line": "" }, { "message": "LSP: 7 isinstance checks in one file (python) — ./app/adapters/voice/selfhosted/processors.py (suggests broken substitutability or type dispatch)", "file": "./app/adapters/voice/selfhosted/processors.py", "line": "" }, { "message": "LSP: 3 isinstance checks in one file (python) — ./app/adapters/calendar/staff_calendar.py (suggests broken substitutability or type dispatch)", "file": "./app/adapters/calendar/staff_calendar.py", "line": "" }, { "message": "LSP: 3 isinstance checks in one file (python) — ./app/adapters/calendar/http_client.py (suggests broken substitutability or type dispatch)", "file": "./app/adapters/calendar/http_client.py", "line": "" }, { "message": "LSP: 3 isinstance checks in one file (python) — ./app/adapters/calendar/calendly.py (suggests broken substitutability or type dispatch)", "file": "./app/adapters/calendar/calendly.py", "line": "" }, { "message": "Comments: comment restates the following line (./session-start-check.sh:25)", "file": "./session-start-check.sh", "line": "25" }, { "message": "Comments: comment restates the following line (./session-start-check.sh:43)", "file": "./session-start-check.sh", "line": "43" }, { "message": "Comments: comment restates the following line (./session-end-check.sh:14)", "file": "./session-end-check.sh", "line": "14" }, { "message": "Comments: comment restates the following line (./session-end-check.sh:38)", "file": "./session-end-check.sh", "line": "38" }, { "message": "Comments: commented-out code (./scripts/backup-sqlite.sh:6)", "file": "./scripts/backup-sqlite.sh", "line": "6" }, { "message": "Naming: more than three parameters (_send) (./app/adapters/calendar/calcom.py:33)", "file": "./app/adapters/calendar/calcom.py", "line": "33" }, { "message": "Naming: more than three parameters (_attempt) (./app/adapters/calendar/http_client.py:83)", "file": "./app/adapters/calendar/http_client.py", "line": "83" }, { "message": "Naming: more than three parameters (__init__) (./app/adapters/calendar/staff_calendar.py:48)", "file": "./app/adapters/calendar/staff_calendar.py", "line": "48" }, { "message": "Naming: more than three parameters (_fetch_slots) (./app/adapters/calendar/staff_calendar.py:66)", "file": "./app/adapters/calendar/staff_calendar.py", "line": "66" }, { "message": "Naming: more than three parameters (request) (./app/adapters/calendar/staff_calendar.py:108)", "file": "./app/adapters/calendar/staff_calendar.py", "line": "108" }, { "message": "Naming: more than three parameters (send_buttons) (./app/adapters/messaging/in_memory.py:41)", "file": "./app/adapters/messaging/in_memory.py", "line": "41" }, { "message": "Naming: more than three parameters (send_list) (./app/adapters/messaging/in_memory.py:46)", "file": "./app/adapters/messaging/in_memory.py", "line": "46" }, { "message": "Naming: more than three parameters (send_buttons) (./app/adapters/messaging/meta_cloud.py:68)", "file": "./app/adapters/messaging/meta_cloud.py", "line": "68" }, { "message": "Naming: more than three parameters (send_list) (./app/adapters/messaging/meta_cloud.py:75)", "file": "./app/adapters/messaging/meta_cloud.py", "line": "75" }, { "message": "Naming: more than three parameters (_post) (./app/adapters/messaging/meta_cloud.py:108)", "file": "./app/adapters/messaging/meta_cloud.py", "line": "108" }, { "message": "Naming: more than three parameters (__init__) (./app/adapters/voice/selfhosted/llm.py:28)", "file": "./app/adapters/voice/selfhosted/llm.py", "line": "28" }, { "message": "Naming: more than three parameters () (./app/adapters/voice/selfhosted/llm.py:68)", "file": "./app/adapters/voice/selfhosted/llm.py", "line": "68" }, { "message": "Naming: more than three parameters (CallSession) (./app/adapters/voice/selfhosted/media_pipeline.py:96)", "file": "./app/adapters/voice/selfhosted/media_pipeline.py", "line": "96" }, { "message": "Naming: noise word in type name (CallProcessor) (./app/adapters/voice/selfhosted/processors.py:52)", "file": "./app/adapters/voice/selfhosted/processors.py", "line": "52" }, { "message": "Naming: more than three parameters (_speak) (./app/adapters/voice/selfhosted/processors.py:203)", "file": "./app/adapters/voice/selfhosted/processors.py", "line": "203" }, { "message": "Naming: noise word in type name (VadProcessor) (./app/adapters/voice/selfhosted/vad_processor.py:19)", "file": "./app/adapters/voice/selfhosted/vad_processor.py", "line": "19" }, { "message": "Naming: more than three parameters (_ignore) (./app/adapters/voice/selfhosted/vad_processor.py:50)", "file": "./app/adapters/voice/selfhosted/vad_processor.py", "line": "50" }, { "message": "Naming: more than three parameters (__init__) (./app/api/errors.py:12)", "file": "./app/api/errors.py", "line": "12" }, { "message": "Naming: more than three parameters (_forms) (./app/api/inbox_pages.py:72)", "file": "./app/api/inbox_pages.py", "line": "72" }, { "message": "Naming: more than three parameters () (./app/api/routers/admin/preview.py:24)", "file": "./app/api/routers/admin/preview.py", "line": "24" }, { "message": "Naming: more than three parameters (datetime) (./app/api/routers/admin/preview.py:46)", "file": "./app/api/routers/admin/preview.py", "line": "46" }, { "message": "Naming: more than three parameters (render_settings) (./app/api/routers/admin/settings_routes.py:60)", "file": "./app/api/routers/admin/settings_routes.py", "line": "60" }, { "message": "Naming: more than three parameters (_conversation_page) (./app/api/routers/inbox.py:132)", "file": "./app/api/routers/inbox.py", "line": "132" }, { "message": "Naming: more than three parameters (InboundConversationService) (./app/api/routers/meta_webhooks.py:75)", "file": "./app/api/routers/meta_webhooks.py", "line": "75" }, { "message": "Naming: more than three parameters (_check_signature) (./app/api/routers/twilio_webhooks.py:59)", "file": "./app/api/routers/twilio_webhooks.py", "line": "59" }, { "message": "Naming: more than three parameters (_check_signature) (./app/api/routers/twilio_webhooks.py:105)", "file": "./app/api/routers/twilio_webhooks.py", "line": "105" }, { "message": "Naming: more than three parameters (_serve) (./app/api/routers/voice_media.py:124)", "file": "./app/api/routers/voice_media.py", "line": "124" }, { "message": "Naming: more than three parameters (CallEnd) (./app/api/routers/voice_media.py:150)", "file": "./app/api/routers/voice_media.py", "line": "150" }, { "message": "Naming: more than three parameters (run_media_call) (./app/api/routers/voice_media.py:151)", "file": "./app/api/routers/voice_media.py", "line": "151" }, { "message": "Naming: single-character identifier (s) (./app/api/routers/voice_media.py:158)", "file": "./app/api/routers/voice_media.py", "line": "158" }, { "message": "Naming: more than three parameters (Factories) (./app/core/tenant_factories.py:136)", "file": "./app/core/tenant_factories.py", "line": "136" }, { "message": "Naming: more than three parameters () (./app/core/tenant_loader.py:19)", "file": "./app/core/tenant_loader.py", "line": "19" }, { "message": "Naming: more than three parameters (send_buttons) (./app/domain/ports.py:60)", "file": "./app/domain/ports.py", "line": "60" }, { "message": "Naming: more than three parameters (send_list) (./app/domain/ports.py:62)", "file": "./app/domain/ports.py", "line": "62" }, { "message": "Naming: more than three parameters (record_call) (./app/domain/ports.py:100)", "file": "./app/domain/ports.py", "line": "100" }, { "message": "Naming: more than three parameters (record_activity) (./app/repositories/conversation_store.py:63)", "file": "./app/repositories/conversation_store.py", "line": "63" }, { "message": "Naming: more than three parameters (LoggedMessage) (./app/repositories/conversation_store.py:113)", "file": "./app/repositories/conversation_store.py", "line": "113" }, { "message": "Naming: more than three parameters (record_onboarding) (./app/repositories/conversation_store.py:126)", "file": "./app/repositories/conversation_store.py", "line": "126" }, { "message": "Naming: more than three parameters (record_call) (./app/repositories/voice_usage.py:18)", "file": "./app/repositories/voice_usage.py", "line": "18" }, { "message": "Naming: more than three parameters (_add_seconds) (./app/repositories/voice_usage.py:36)", "file": "./app/repositories/voice_usage.py", "line": "36" }, { "message": "Naming: more than three parameters (record_followup) (./app/repositories/whatsapp_store.py:38)", "file": "./app/repositories/whatsapp_store.py", "line": "38" }, { "message": "Naming: more than three parameters (create_token) (./app/repositories/whatsapp_store.py:71)", "file": "./app/repositories/whatsapp_store.py", "line": "71" }, { "message": "Naming: more than three parameters (get_choice) (./app/repositories/whatsapp_store.py:84)", "file": "./app/repositories/whatsapp_store.py", "line": "84" }, { "message": "Naming: more than three parameters (_set_booked) (./app/repositories/whatsapp_store.py:98)", "file": "./app/repositories/whatsapp_store.py", "line": "98" }, { "message": "Naming: more than three parameters () (./app/services/admin_auth.py:68)", "file": "./app/services/admin_auth.py", "line": "68" }, { "message": "Naming: more than three parameters (_book) (./app/services/booking_tools.py:141)", "file": "./app/services/booking_tools.py", "line": "141" }, { "message": "Naming: more than three parameters (__init__) (./app/services/end_of_call.py:29)", "file": "./app/services/end_of_call.py", "line": "29" }, { "message": "Naming: more than three parameters (record_first_response) (./app/services/first_response.py:43)", "file": "./app/services/first_response.py", "line": "43" }, { "message": "Naming: more than three parameters (report_first_response) (./app/services/first_response.py:49)", "file": "./app/services/first_response.py", "line": "49" }, { "message": "Naming: more than three parameters (_quota_exhausted) (./app/services/followup.py:63)", "file": "./app/services/followup.py", "line": "63" }, { "message": "Naming: more than three parameters (notify_owner_text) (./app/services/followup.py:70)", "file": "./app/services/followup.py", "line": "70" }, { "message": "Naming: more than three parameters (send_template) (./app/services/followup.py:81)", "file": "./app/services/followup.py", "line": "81" }, { "message": "Naming: more than three parameters (record_followup) (./app/services/followup.py:83)", "file": "./app/services/followup.py", "line": "83" }, { "message": "Naming: more than three parameters (reply) (./app/services/inbox.py:62)", "file": "./app/services/inbox.py", "line": "62" }, { "message": "Naming: more than three parameters (_payload) (./app/services/media_call.py:79)", "file": "./app/services/media_call.py", "line": "79" }, { "message": "Naming: more than three parameters (notify_owner_text) (./app/services/outbound.py:23)", "file": "./app/services/outbound.py", "line": "23" }, { "message": "Naming: more than three parameters (should_connect) (./app/services/selfhosted_inbound.py:27)", "file": "./app/services/selfhosted_inbound.py", "line": "27" }, { "message": "Naming: more than three parameters (handle) (./app/services/selfhosted_inbound.py:31)", "file": "./app/services/selfhosted_inbound.py", "line": "31" }, { "message": "Naming: more than three parameters (_row) (./app/services/slot_offer.py:65)", "file": "./app/services/slot_offer.py", "line": "65" }, { "message": "Naming: more than three parameters (create_token) (./app/services/slot_offer.py:67)", "file": "./app/services/slot_offer.py", "line": "67" }, { "message": "Naming: more than three parameters (select) (./app/services/whatsapp_booking.py:79)", "file": "./app/services/whatsapp_booking.py", "line": "79" }, { "message": "Naming: more than three parameters (decline) (./app/services/whatsapp_booking.py:90)", "file": "./app/services/whatsapp_booking.py", "line": "90" }, { "message": "Naming: more than three parameters (notify_owner_text) (./app/services/whatsapp_booking.py:122)", "file": "./app/services/whatsapp_booking.py", "line": "122" }, { "message": "Naming: more than three parameters (_route) (./app/services/whatsapp_conversation.py:101)", "file": "./app/services/whatsapp_conversation.py", "line": "101" }, { "message": "Naming: more than three parameters (notify_owner_text) (./app/services/whatsapp_conversation.py:135)", "file": "./app/services/whatsapp_conversation.py", "line": "135" }]
+}
+
+
+## Evidence: scenario-to-behavior spot check (attempt 2)
+
+command: grep -h '^## AC-' specs/014-booksy-booking-link/20-acceptance/*.md | sed 's/^## //' | shuf -n 2
+exit: 0
+at: 2026-11-28T15:52:50Z
+
+Random pick: AC-014-08 — booksy is still not a calendar provider; AC-014-02 — An http URL is rejected.
+- AC-014-02 (Given booking_url = `http://example.com/book/acme`, When TenantConfig validates, Then
+  validation fails and the failing key is `booking_url`) →
+  `tests/acceptance/test_s014_booking_url_config.py::test_ac_014_02_an_http_url_is_rejected` asserts
+  `"booking_url" in failed_keys(valid(booking_url="http://example.com/book/acme"))`; `failed_keys`
+  re-raises nothing, it collects `err["loc"]` from the caught ValidationError, so a non-raising
+  config would fail the test with an unbound `caught`. Both Then clauses asserted literally. OK.
+- AC-014-08 (Given booking_url set and `calendar.provider` = `booksy`, When TenantConfig validates,
+  Then validation fails and the failing key is `calendar.provider`) →
+  `test_ac_014_08_booksy_is_still_not_a_calendar_provider` asserts `"calendar.provider" in
+  failed_keys(valid(booking_url=BOOKING_URL, calendar={"provider": "booksy"}))`. Exact key, not a
+  substring of the message. OK.
+- Additional read of the new addition against AC-014-14: the e2e test asserts exactly one accepted
+  `text` whose body equals `Reserva tu cita aquí: <E2E_BOOKING_URL>`, `accepted("interactive",
+  "list") == []`, and `calendar.calls == []`; the production path it exercises
+  (`SlotOfferService.offer` link gate → `send_text` → `FlowOutcome.NO_SLOTS`) is the same path the
+  acceptance test covers. The production text is built from `Messages.booking_link`
+  (`"Reserva tu cita aquí: {booking_url}"`), so the test's literal template yields the identical
+  string. No false-green assertion found.
+
+## Evidence: vendor host literal absent (attempt 2)
+
+command: ! grep -rniE 'booksy|cal\.com|calendly\.com|https://cal' tests/e2e/test_s014_booking_link.py tests/e2e/flow.py
+exit: 0
+at: 2026-11-28T15:54:19Z
+
+(no output — no match; the new test reads its URL only from `E2E_BOOKING_URL` and names no booking
+vendor. The vendor strings that do exist in `app/adapters/calendar/` are pre-existing provider
+adapters, outside this diff.)
+
+## Evidence: unaccounted behavior (attempt 2)
+
+command: git diff --stat; git status --porcelain
+exit: 0
+at: 2026-11-28T15:53:45Z
+
+ tests/e2e/flow.py | 20 ++++++++++++++++----
+ 1 file changed, 16 insertions(+), 4 deletions(-)
+ M tests/e2e/flow.py
+?? tests/e2e/test_s014_booking_link.py
+Both paths are test-only; no production file changed.
+- tests/e2e/flow.py — imports `Callable` and `CalendarGateway`; adds keyword-only
+  `wrap_calendar: Callable[[CalendarGateway], CalendarGateway] | None = None`; when supplied,
+  `replace(tenant, messaging=gateway, calendar=wrap_calendar(tenant.calendar))`, otherwise the
+  original `replace(tenant, messaging=gateway)`. Behaviour with the default is identical to HEAD.
+  Traces to the human-approved addition (the e2e lane needs to observe calendar calls without
+  swapping the provider).
+- tests/e2e/test_s014_booking_link.py — the approved addition itself: the AC-014-14 real-provider
+  lane. Traces to AC-014-14 and the test's docstring records why the missed-call follow-up is out
+  of scope (its template is not Meta-approved).
+Note: neither `10-tasks.md` nor `45-decisions.md` records this addition — the authorization is the
+orchestrator's human-approved instruction for this re-verification, and the behaviour it exercises
+is already specified by AC-014-14. Flag to the Architect: record the lane in the task/spec trail if
+it is to survive the archive.
+
+## Raw log: full test suite (attempt 2)
+
+command: uv run pytest
+exit: 0
+at: 2026-11-28T15:42:56Z
+
+........................................................................ [  6%]
+........................................................................ [ 13%]
+........................................................................ [ 19%]
+........................................................................ [ 26%]
+........................................................................ [ 32%]
+........................................................................ [ 39%]
+........................................................................ [ 45%]
+........................................................................ [ 52%]
+........................................................................ [ 58%]
+........................................................................ [ 65%]
+........................................................................ [ 71%]
+........................................................................ [ 78%]
+........................................................................ [ 84%]
+..........................................................s............. [ 91%]
+........................................................................ [ 97%]
+.......................                                                  [100%]
+1102 passed, 1 skipped, 29 deselected in 575.70s (0:09:35)
+
+## Telemetry record — re-verification attempt 2, phase 1
+
+record-gate-run.sh appended on 2026-11-28T15:54:26Z (exit 0):
+{"specSlug":"014-booksy-booking-link","gatesFailed":[],"warnings":2,"durationSec":743,"outcome":"pass","runId":"11eaaa6a-eafb-4f66-ba91-9cdb14a88849","loopCount":0,"phase1Retries":0,"phase2Retries":0}
