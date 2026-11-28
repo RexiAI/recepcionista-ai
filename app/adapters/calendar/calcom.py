@@ -1,21 +1,34 @@
-"""Cal.com API v2 calendar gateway (docs/research/calendar-provider-access.md)."""
+"""Cal.com API v2 calendar gateway (docs/research/calendar-provider-access.md).
+
+Cancelling cites <https://cal.com/docs/api-reference/v2/bookings/cancel-a-booking>:
+``POST /v2/bookings/{bookingUid}/cancel`` with ``cal-api-version: 2026-02-25``.
+"""
 
 from __future__ import annotations
 
 from datetime import datetime
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
 from app.adapters.calendar.attendee import Attendee
-from app.adapters.calendar.staff_calendar import StaffCalendarGateway, iso_z, parse_utc
+from app.adapters.calendar.staff_calendar import (
+    CANCELLATION_REASON as CANCELLATION_REASON,
+)
+from app.adapters.calendar.staff_calendar import (
+    StaffCalendarGateway,
+    iso_z,
+    parse_utc,
+)
 from app.domain.events import Slot
-from app.domain.ports import CalendarBookResult, CalendarSlotsResult
+from app.domain.ports import CalendarBookResult, CalendarCancelResult, CalendarSlotsResult
 from app.domain.result import Err, Ok
 
 BASE_URL = "https://api.cal.com/v2"
 SLOTS_VERSION = "2024-09-04"
 BOOKINGS_VERSION = "2024-08-13"
+CANCEL_VERSION = "2026-02-25"
 _TAKEN_MARKERS = ("already has booking", "not available")
 
 
@@ -67,3 +80,10 @@ class CalcomCalendarGateway(StaffCalendarGateway):
     def _is_slot_taken(self, response: httpx.Response) -> bool:
         text = response.text.lower()
         return response.status_code in (400, 409) and any(m in text for m in _TAKEN_MARKERS)
+
+    def _cancel(self, booking_ref: str) -> CalendarCancelResult:
+        url = f"{BASE_URL}/bookings/{quote(booking_ref, safe='')}/cancel"
+        headers = {**self._headers(), "cal-api-version": CANCEL_VERSION}
+        return self._cancel_send(
+            url, headers=headers, json={"cancellationReason": CANCELLATION_REASON}
+        )
