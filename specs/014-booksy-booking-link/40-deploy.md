@@ -6,7 +6,9 @@ PR: #27 (OPEN) — head `3e3ea945b0b63ce30ab15f57644bc9337e866ef7`
 Phase-2 precondition: post-PR CI green on that head (9 passed, 0 failed — §Evidence below)
 Repo classification: **non-frontend** (Python/FastAPI backend, Kamal + GHCR container lane)
 
-## Verdict: SKIPPED — Non-frontend repo — deploy verification not applicable
+## Verdict
+
+Verdict: SKIPPED — Non-frontend repo — deploy verification not applicable
 
 Stage 5c verifies a Vercel **preview deployment**. This repo has no Vercel project,
 no `vercel.json`, no `package.json` declaring Angular/React/Next.js/Ionic, and no
