@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -20,6 +20,7 @@ from app.core.config import Settings
 from app.core.container import build_container
 from app.core.tenant_config import TenantConfig
 from app.core.tenants import TenantRegistry
+from app.domain.ports import CalendarGateway
 from app.main import create_app
 from tests.e2e.harness import (
     MESSAGING_SECRET,
@@ -148,8 +149,18 @@ def _telephony_number() -> str:
 
 
 @contextmanager
-def flow_app(tmp_path: Path, data: dict[str, Any], run_id: str) -> Iterator[Flow]:
-    """The real app with real gateways; Meta traffic is recorded through an httpx hook."""
+def flow_app(
+    tmp_path: Path,
+    data: dict[str, Any],
+    run_id: str,
+    *,
+    wrap_calendar: Callable[[CalendarGateway], CalendarGateway] | None = None,
+) -> Iterator[Flow]:
+    """The real app with real gateways; Meta traffic is recorded through an httpx hook.
+
+    ``wrap_calendar`` decorates the calendar the tenant config built, so a test can record
+    (or assert the absence of) calendar calls without changing the provider selection.
+    """
     config = TenantConfig.model_validate(data)
     settings = Settings(
         _env_file=None,
@@ -163,7 +174,8 @@ def flow_app(tmp_path: Path, data: dict[str, Any], run_id: str) -> Iterator[Flow
     client = httpx.Client(timeout=20, event_hooks={"response": [recorder.on_response]})
     tenant = container.tenants.all()[0]
     gateway = MetaCloudMessagingGateway(config, os.environ[MESSAGING_TOKEN], client)
-    registry = TenantRegistry([replace(tenant, messaging=gateway)])
+    calendar = wrap_calendar(tenant.calendar) if wrap_calendar is not None else tenant.calendar
+    registry = TenantRegistry([replace(tenant, messaging=gateway, calendar=calendar)])
     with TestClient(
         create_app(settings=settings, container=replace(container, tenants=registry))
     ) as http:

@@ -7,7 +7,7 @@ import re
 from collections.abc import Callable
 from datetime import datetime
 
-from app.core.tenant_config import FOLLOWUP_TEMPLATE
+from app.core.tenant_config import FOLLOWUP_TEMPLATE, TenantConfig
 from app.core.tenants import TenantContainer
 from app.domain.e164 import E164_PATTERN
 from app.domain.message_catalog import messages_for
@@ -23,6 +23,14 @@ def _eligible(tenant: TenantContainer, reason: FollowUpReason) -> bool:
     if tenant.config.contact_mode == "whatsapp_followup":
         return True
     return reason is FollowUpReason.VOICE_MINUTES_EXHAUSTED
+
+
+def _template_args(config: TenantConfig) -> tuple[dict[str, str], list[Button]]:
+    """A link tenant's template takes the URL alone; otherwise the business name + button."""
+    if config.booking_url is not None:
+        return {"booking_url": config.booking_url}, []
+    button = Button(SEE_SLOTS_ID, messages_for(config.locale).see_slots)
+    return {"business": config.display_name}, [button]
 
 
 class MissedCallFollowUpService:
@@ -69,10 +77,8 @@ class MissedCallFollowUpService:
         if template is None:
             log.error("tenant %s has no %s template", config.tenant_id, FOLLOWUP_TEMPLATE)
             return FollowUpOutcome.SEND_FAILED
-        button = Button(SEE_SLOTS_ID, messages_for(config.locale).see_slots)
-        result = tenant.messaging.send_template(
-            caller, template, {"business": config.display_name}, [button]
-        )
+        params, buttons = _template_args(config)
+        result = tenant.messaging.send_template(caller, template, params, buttons)
         sent = log_failed_send(result, f"follow-up for call {call_id}")
         self._store.record_followup(config.tenant_id, call_id, month, sent=sent)
         return FollowUpOutcome.SENT if sent else FollowUpOutcome.SEND_FAILED
