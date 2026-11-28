@@ -19,14 +19,14 @@ from pipecat.processors.frame_processor import FrameProcessor
 from pipecat.serializers.twilio import TwilioFrameSerializer
 from pipecat.transports.base_transport import BaseTransport
 
-from app.adapters.voice.selfhosted.llm import LlmProviderRegistry, default_llm_registry
-from app.adapters.voice.selfhosted.processors import (
+from app.adapters.voice.selfhosted.flow import (
     CallFlow,
-    CallProcessor,
-    OutputTap,
     TurnClock,
     generic_error_for,
 )
+from app.adapters.voice.selfhosted.llm import LlmProviderRegistry, default_llm_registry
+from app.adapters.voice.selfhosted.output_tap import OutputTap
+from app.adapters.voice.selfhosted.processors import CallProcessor
 from app.adapters.voice.selfhosted.providers import (
     SttProviderRegistry,
     TtsProviderRegistry,
@@ -94,7 +94,13 @@ def build_call_services(ctx: CallContext, deps: MediaDeps) -> CallServices:
     stt = deps.stt.build(config)
     tts = deps.tts.build(config)
     session = CallSession(ctx.call_id, config, ctx.tenant.calendar, llm, deps.clock)
-    flow = CallFlow(config.tenant_id, ctx.call_id, deps.clock, TurnClock())
+    flow = CallFlow(
+        config.tenant_id,
+        ctx.call_id,
+        deps.clock,
+        TurnClock(),
+        generic_error_for(config.locale, session.voice_for(None)),
+    )
     return CallServices(stt, llm, tts, deps.vad(), _serializer(ctx), session, flow)
 
 
@@ -107,13 +113,9 @@ def _serializer(ctx: CallContext) -> TwilioFrameSerializer:
     return TwilioFrameSerializer(stream_sid=ctx.stream_sid, call_sid=ctx.call_id, params=params)
 
 
-def build_pipeline(ctx: CallContext, services: CallServices, transport: BaseTransport) -> Pipeline:
+def build_pipeline(services: CallServices, transport: BaseTransport) -> Pipeline:
     """transport in → VAD → STT → call turns → TTS → latency tap → transport out."""
-    config = ctx.tenant.config
-    default_voice = services.session.voice_for(None)
-    call = CallProcessor(
-        services.session, services.flow, generic_error_for(config.locale, default_voice)
-    )
+    call = CallProcessor(services.session, services.flow)
     return Pipeline(
         [
             transport.input(),

@@ -100,7 +100,7 @@ def _worker(
     params = PipelineParams(
         audio_in_sample_rate=TELEPHONY_SAMPLE_RATE, audio_out_sample_rate=TELEPHONY_SAMPLE_RATE
     )
-    return PipelineWorker(build_pipeline(ctx, services, transport), params=params)
+    return PipelineWorker(build_pipeline(services, transport), params=params)
 
 
 async def _run(worker: PipelineWorker) -> None:

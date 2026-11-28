@@ -124,11 +124,11 @@ def test_s008_ac_008_30_live_call_skipped_without_public_url() -> None:
 def test_s008_ac_008_31_utterance_during_llm_thinking(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Known limitation: no ``clear`` is sent while the LLM is thinking.
+    """A second caller utterance interrupts the reply being generated; the call ends cleanly.
 
-    A second caller utterance arrives before the first bot audio; the bot audio of the first turn
-    is not interrupted (no ``clear`` event while the LLM is thinking). The call must still finish
-    without error and the second utterance must be transcribed.
+    A second caller utterance arrives before the first bot audio; the pending reply is discarded
+    and a ``clear`` reaches the Twilio stream, so the second utterance is the one that is answered.
+    The call must still finish without error and the second utterance must be transcribed.
     """
     require_env(STT_KEY, TTS_CREDENTIALS, "RECEPTIONIST_LLM_API_KEY")
     monkeypatch.setenv(TELEPHONY_TOKEN, os.environ.get(TELEPHONY_TOKEN) or "e2e-local-token")
@@ -143,6 +143,7 @@ def test_s008_ac_008_31_utterance_during_llm_thinking(
     with caplog.at_level(logging.INFO), call_app(tmp_path) as client:
         wire = ws_call(client, pcm + gap + pcm, rate)
     assert wire.count("media") > 0
+    assert wire.count("clear") >= 1
     assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
     assert asyncio.run(_transcribe(pcm, rate))
 

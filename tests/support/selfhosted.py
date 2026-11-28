@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import os
+import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
@@ -195,12 +196,21 @@ def one_hour(start: datetime) -> timedelta:
 
 # --- LLM fake ---------------------------------------------------------------------
 
+GATE_TIMEOUT_SECONDS = 10.0
+
 
 class ScriptedLlm:
-    """An ``LlmClient`` that replays canned replies and records the messages it was shown."""
+    """An ``LlmClient`` that replays canned replies and records the messages it was shown.
 
-    def __init__(self, replies: list[Any]) -> None:
+    With a ``gate`` the reply is held in flight until the test sets it — that is how a test
+    barges in while the model is still thinking. The wait is bounded so a stuck test fails
+    instead of hanging forever.
+    """
+
+    def __init__(self, replies: list[Any], gate: threading.Event | None = None) -> None:
         self._replies = list(replies)
+        self._gate = gate
+        self.started = threading.Event()
         self.seen: list[list[dict[str, Any]]] = []
 
     def build_request(self, messages: list[dict[str, Any]]) -> dict[str, Any]:
@@ -208,7 +218,11 @@ class ScriptedLlm:
 
     def complete(self, messages: list[dict[str, Any]]) -> Any:
         self.seen.append(list(messages))
-        return self._replies.pop(0)
+        reply = self._replies.pop(0)
+        self.started.set()
+        if self._gate is not None and not self._gate.wait(GATE_TIMEOUT_SECONDS):
+            raise TimeoutError("the scripted LLM was never released")
+        return reply
 
 
 class FakeClock:
