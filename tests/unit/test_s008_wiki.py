@@ -57,12 +57,12 @@ def test_s008_ac_008_41_operations_covers_env_vars_and_limitations() -> None:
     assert "uv run pytest -m e2e" in text
     lowered = text.lower()
     for phrase in (
-        "barge-in mientras piensa el llm",
         "la firma de twilio media streams",
         "deepgram/google en vivo",
         "cal.com plan gratuito",
     ):
         assert phrase in lowered, phrase
+    assert "no se envía `clear`" not in lowered
 
 
 def test_s008_ac_008_42_internal_links_resolve() -> None:
@@ -78,11 +78,12 @@ def test_s008_ac_008_42_internal_links_resolve() -> None:
     assert broken == []
 
 
-def test_s008_ac_008_43_voice_page_states_the_barge_in_limitation() -> None:
+def test_s008_ac_008_43_voice_page_states_barge_in_covers_generation() -> None:
     text = read("Flujo-llamada-de-voz-IA.md")
+    assert "barge-in también mientras el llm piensa" in text.lower()
     section = text.split("## Limitaciones", 1)
     assert len(section) == 2
-    assert "barge-in" in section[1].lower() and "llm piensa" in section[1].lower()
+    assert "barge-in" not in section[1].lower()
 
 
 def test_s008_ac_008_48_publication_documented_and_not_automated() -> None:
