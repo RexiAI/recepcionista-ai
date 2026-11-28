@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import sys
+import unicodedata
 from contextvars import ContextVar
 
 _trace_id: ContextVar[str] = ContextVar("trace_id", default="-")
@@ -60,3 +61,9 @@ def configure_logging(level: int = logging.INFO) -> None:
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(JsonFormatter())
     logger.addHandler(handler)
+
+
+def safe_log_value(value: str, limit: int = 64) -> str:
+    """Neutralise control characters and cap length so untrusted input cannot forge log lines."""
+    cleaned = "".join("?" if unicodedata.category(ch) == "Cc" else ch for ch in value)
+    return cleaned if len(cleaned) <= limit else cleaned[:limit] + "…"

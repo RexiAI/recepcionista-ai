@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -15,19 +15,19 @@ from app.domain.result import Err, Ok
 from tests.support.builders import make_details
 from tests.support.calendar_stubs import (
     API_KEY,
-    CALCOM_BOOKING_OK,
     CALCOM_SLOT_TAKEN,
-    CALCOM_SLOTS_OK,
+    CALENDAR_BOOKING_OK,
+    CALENDAR_SLOTS_OK,
     Recorder,
     json_reply,
     make_http,
     provider_tenant,
 )
 
-DAY = datetime(2026, 12, 1, tzinfo=timezone.utc)
+DAY = datetime(2026, 12, 1, tzinfo=UTC)
 SLOT = Slot(
-    datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc),
-    datetime(2026, 12, 1, 9, 30, tzinfo=timezone.utc),
+    datetime(2026, 12, 1, 9, 0, tzinfo=UTC),
+    datetime(2026, 12, 1, 9, 30, tzinfo=UTC),
     staff_id="ana",
 )
 DETAILS = make_details(name="Marta", callback_phone="+34600111222")
@@ -38,7 +38,7 @@ def gateway(recorder: Recorder) -> CalcomCalendarGateway:
 
 
 def test_ac_006_01_list_slots() -> None:
-    recorder = Recorder(json_reply(200, CALCOM_SLOTS_OK))
+    recorder = Recorder(json_reply(200, CALENDAR_SLOTS_OK))
 
     actual = gateway(recorder).list_free_slots(DAY, DAY + timedelta(days=1))
 
@@ -57,7 +57,7 @@ def test_ac_006_01_list_slots() -> None:
 
 
 def test_ac_006_02_create_booking() -> None:
-    recorder = Recorder(json_reply(201, CALCOM_BOOKING_OK))
+    recorder = Recorder(json_reply(201, CALENDAR_BOOKING_OK))
 
     actual = gateway(recorder).book(SLOT, DETAILS)
 

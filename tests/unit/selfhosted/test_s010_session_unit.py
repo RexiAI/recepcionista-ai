@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 import pytest
 
@@ -15,14 +16,14 @@ from tests.support.selfhosted import FakeClock, ScriptedLlm, sh_config
 from tests.support.whatsapp import FakeCalendar
 
 
-def session_with(llm: object, clock: FakeClock | None = None, **cfg: object) -> CallSession:
+def session_with(llm: Any, clock: FakeClock | None = None, **cfg: object) -> CallSession:
     return CallSession(
         "CA1",
         sh_config(**cfg),
         FakeCalendar(),
         llm,
         clock or FakeClock(),
-        caller_phone="+34600000001",  # type: ignore[arg-type]
+        caller_phone="+34600000001",
     )
 
 

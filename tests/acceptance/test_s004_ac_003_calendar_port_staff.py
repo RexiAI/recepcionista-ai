@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -22,7 +22,7 @@ from tests.support.calendar_stubs import (
     provider_tenant,
 )
 
-START = datetime(2026, 12, 1, tzinfo=timezone.utc)
+START = datetime(2026, 12, 1, tzinfo=UTC)
 STAFF = [
     {"name": "Ana", "provider_id": "ana", "event_type_id": "111"},
     {"name": "Luis", "provider_id": "luis", "event_type_id": "222"},

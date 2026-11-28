@@ -11,7 +11,7 @@ from tests.support.rig import TEST_SECRET, post_signed
 from tests.support.selfhosted import (
     CALLER,
     MEDIA_URL,
-    TENANT_TWILIO_TOKEN,
+    TENANT_TELEPHONY_TOKEN,
     VOICE_NUMBER,
     ShRig,
     sh_app,
@@ -24,7 +24,7 @@ EOC = "/v1/webhooks/voice/selfhosted/end-of-call"
 
 def inbound(rig: ShRig, sid: str = "CA1", to: str = VOICE_NUMBER, **kw: object) -> object:
     params = {"To": to, "From": CALLER, "CallSid": sid}
-    return post_twilio(rig.client, VOICE, params, token=TENANT_TWILIO_TOKEN, **kw)  # type: ignore[arg-type]
+    return post_twilio(rig.client, VOICE, params, token=TENANT_TELEPHONY_TOKEN, **kw)  # type: ignore[arg-type]
 
 
 def use_minutes(rig: ShRig, seconds: int) -> None:

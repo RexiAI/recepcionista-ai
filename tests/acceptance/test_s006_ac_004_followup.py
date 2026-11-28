@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -123,7 +123,7 @@ def test_ac_004_09_zero_quota(wa: WaRig) -> None:
 def test_ac_004_10_month_boundary_in_tenant_timezone(wa: WaRig) -> None:
     for i in range(90):
         wa.store.record_followup("t1", f"oct{i}", "2026-10", sent=True)
-    wa.now = datetime(2026, 10, 31, 23, 30, tzinfo=timezone.utc)
+    wa.now = datetime(2026, 10, 31, 23, 30, tzinfo=UTC)
 
     service(wa).handle(wa.tenant, "CA1", CALLER, MISSED)
 

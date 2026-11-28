@@ -58,6 +58,7 @@ def test_s008_ac_008_08_guard_skips_without_the_variable(monkeypatch: pytest.Mon
     monkeypatch.delenv(VAR, raising=False)
     with pytest.raises(pytest.skip.Exception) as skipped:
         recipient_digits()
+    assert skipped.value.msg is not None
     assert VAR in skipped.value.msg
 
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -25,7 +25,7 @@ DEFAULT_DETAILS: dict[str, Any] = {
     "preferred_time_window": "",
 }
 
-ENDED_AT = datetime(2026, 11, 24, 14, 0, tzinfo=timezone.utc)
+ENDED_AT = datetime(2026, 11, 24, 14, 0, tzinfo=UTC)
 
 
 def make_details(**overrides: Any) -> CallerDetails:

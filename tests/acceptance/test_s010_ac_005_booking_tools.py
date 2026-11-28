@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from app.domain.errors import CalendarError, CalendarErrorKind
@@ -11,7 +11,7 @@ from app.services.booking_tools import BookingTools
 from tests.support.selfhosted import MADRID, sh_config
 from tests.support.whatsapp import FakeCalendar
 
-NOW = datetime(2026, 11, 30, 9, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 11, 30, 9, 0, tzinfo=UTC)
 CALLER = "+34600000000"
 
 

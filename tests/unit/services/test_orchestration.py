@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from app.adapters.calendar.in_memory import InMemoryCalendarGateway
 from app.adapters.sms.in_memory import InMemorySmsGateway
@@ -13,7 +13,7 @@ from app.services.booking_service import BookingService
 from app.services.orchestration import CallOrchestrator
 from tests.support.builders import TZ, make_details
 
-NOW = datetime(2026, 11, 24, 13, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 11, 24, 13, 0, tzinfo=UTC)
 OWNER_PHONE = "+13055550199"
 CALL_ID = "call-abc-123"
 

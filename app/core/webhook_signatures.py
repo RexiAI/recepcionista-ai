@@ -7,7 +7,7 @@ import hashlib
 import hmac
 from collections.abc import Mapping
 
-META_PREFIX = "sha256="
+SIGNATURE_PREFIX = "sha256="
 
 
 def twilio_signature(url: str, params: Mapping[str, str], auth_token: str) -> str:
@@ -27,7 +27,7 @@ def valid_twilio_signature(
 
 def valid_meta_signature(raw_body: bytes, app_secret: str, provided: str | None) -> bool:
     """Meta's ``X-Hub-Signature-256``: ``sha256=`` + hex HMAC of the raw body."""
-    if not provided or not provided.startswith(META_PREFIX):
+    if not provided or not provided.startswith(SIGNATURE_PREFIX):
         return False
     expected = hmac.new(app_secret.encode(), raw_body, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(provided[len(META_PREFIX) :].lower(), expected)
+    return hmac.compare_digest(provided[len(SIGNATURE_PREFIX) :].lower(), expected)

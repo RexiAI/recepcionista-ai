@@ -39,7 +39,7 @@ from app.core.tenants import TenantContainer
 from app.domain.ports import LlmClient
 from app.services.voice_session import CallSession
 
-TWILIO_SAMPLE_RATE = 8000
+TELEPHONY_SAMPLE_RATE = 8000
 START_TIMEOUT_SECONDS = 10.0
 
 
@@ -61,7 +61,7 @@ def default_media_deps() -> MediaDeps:
         stt=default_stt_registry(),
         tts=default_tts_registry(),
         llm=default_llm_registry(),
-        vad=lambda: SileroVADAnalyzer(sample_rate=TWILIO_SAMPLE_RATE),
+        vad=lambda: SileroVADAnalyzer(sample_rate=TELEPHONY_SAMPLE_RATE),
         clock=time.monotonic,
         sleep=asyncio.sleep,
     )
@@ -100,8 +100,8 @@ def build_call_services(ctx: CallContext, deps: MediaDeps) -> CallServices:
 
 def _serializer(ctx: CallContext) -> TwilioFrameSerializer:
     params = TwilioFrameSerializer.InputParams(
-        audio_in_sample_rate=TWILIO_SAMPLE_RATE,
-        audio_out_sample_rate=TWILIO_SAMPLE_RATE,
+        audio_in_sample_rate=TELEPHONY_SAMPLE_RATE,
+        audio_out_sample_rate=TELEPHONY_SAMPLE_RATE,
         auto_hang_up=False,
     )
     return TwilioFrameSerializer(stream_sid=ctx.stream_sid, call_sid=ctx.call_id, params=params)

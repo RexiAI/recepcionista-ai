@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
@@ -125,7 +126,7 @@ def test_s005_ac_005_08_csrf_and_origin_enforced(
         stale = rig.csrf()
         rig.login()
         before = rig.file().read_bytes()
-        responses = [
+        responses: list[Any] = [
             rig.client.post("/v1/admin/acme", data=VALID, headers={"origin": "https://testserver"}),
             rig.save(VALID, csrf=stale),
             rig.save(VALID, origin="https://evil.example"),

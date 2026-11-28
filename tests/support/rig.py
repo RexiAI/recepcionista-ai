@@ -8,7 +8,7 @@ import json
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -96,7 +96,7 @@ def running_app(
     container = replace(
         container,
         sessions=sessions,
-        clock=lambda: now or datetime.now(tz=timezone.utc),
+        clock=lambda: now or datetime.now(tz=UTC),
     )
     app = create_app(settings=settings, container=container)
     with TestClient(app) as client:

@@ -32,7 +32,7 @@ def steps() -> list[dict[str, Any]]:
 
 def test_s008_ac_008_33_triggers_are_schedule_and_manual_only() -> None:
     data = load()
-    triggers = data.get("on", data.get(True))
+    triggers: Any = data.get("on", data.get(True))  # type: ignore[call-overload]
     assert set(triggers) == {"schedule", "workflow_dispatch"}
     assert data["permissions"] == {"contents": "read"}
 

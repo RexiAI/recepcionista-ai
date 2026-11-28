@@ -7,14 +7,14 @@ so the "naive means UTC" decision has one home instead of one copy per layer.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 
 def ensure_utc(value: datetime) -> datetime:
     """Treat a naive timestamp as UTC; convert an aware one."""
     if value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc)
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
 
 
 WIRE_FORMAT = "%Y-%m-%dT%H:%M:%S.%f"
@@ -26,4 +26,4 @@ def to_wire(value: datetime) -> str:
 
 
 def from_wire(value: str) -> datetime:
-    return datetime.strptime(value, WIRE_FORMAT).replace(tzinfo=timezone.utc)
+    return datetime.strptime(value, WIRE_FORMAT).replace(tzinfo=UTC)

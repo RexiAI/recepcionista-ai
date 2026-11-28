@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import httpx
 
@@ -15,7 +15,7 @@ from app.domain.result import Err, Ok
 from tests.support.calendar_stubs import Recorder, json_reply, make_http
 
 URL = "https://api.example.test/x"
-T0 = datetime(2026, 12, 1, tzinfo=timezone.utc)
+T0 = datetime(2026, 12, 1, tzinfo=UTC)
 
 
 def test_slot_staff_id_defaults_to_none_and_keeps_end_rule() -> None:

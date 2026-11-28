@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import httpx
 from hypothesis import given
@@ -38,7 +38,7 @@ def test_attendee_email_is_deterministic_and_valid(phone: str) -> None:
     span=st.integers(min_value=1, max_value=60 * 24 * 60),
 )
 def test_windows_cover_range_without_gap_or_overlap(start: datetime, span: int) -> None:
-    start = start.replace(tzinfo=timezone.utc)
+    start = start.replace(tzinfo=UTC)
     end = start + timedelta(minutes=span)
     windows = _windows(start, end)
     assert windows[0][0] == start and windows[-1][1] == end

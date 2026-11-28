@@ -14,6 +14,7 @@ from app.adapters.messaging.meta_inbound import inbound_events, phone_number_ids
 from app.api.deps import ContainerDep, ConversationStoreDep, SettingsDep, WhatsappStoreDep
 from app.api.errors import ApiError
 from app.core.config import Settings
+from app.core.logging import safe_log_value
 from app.core.webhook_signatures import valid_meta_signature
 from app.services.whatsapp_conversation import InboundConversationService
 from app.services.whatsapp_inbound import InboundReplyRouter
@@ -75,7 +76,7 @@ async def receive(
     for ident in phone_number_ids(payload):
         tenant = container.tenants.by_whatsapp_phone_number_id(ident)
         if tenant is None:
-            log.warning("unknown whatsapp phone_number_id: %s", ident)
+            log.warning("unknown whatsapp phone_number_id: %s", safe_log_value(ident))
             continue
         for event in inbound_events(payload, ident):
             service.handle(tenant, event)

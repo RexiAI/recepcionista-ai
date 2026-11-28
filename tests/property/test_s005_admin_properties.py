@@ -8,7 +8,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import yaml
-from hypothesis import HealthCheck, given, settings
+from hypothesis import HealthCheck, example, given, settings
 from hypothesis import strategies as st
 
 from app.core.row_title import check_row_title
@@ -63,12 +63,14 @@ def test_s005_wrong_password_never_authenticates(wrong: str) -> None:
 
 
 @given(tampered=st.text(max_size=80))
+@example(tampered="tökén-ñ")
 def test_s005_csrf_rejects_any_value_other_than_the_issued_token(tampered: str) -> None:
     assert SESSION is not None
     assert AUTH.valid_csrf(SESSION, tampered) is (tampered == GOOD_TOKEN)
 
 
 @given(index=st.integers(0, 63), char=st.characters(whitelist_categories=("Ll", "Nd")))
+@example(index=0, char="é")
 def test_s005_csrf_rejects_a_single_character_change(index: int, char: str) -> None:
     assert SESSION is not None
     changed = GOOD_TOKEN[:index] + char + GOOD_TOKEN[index + 1 :]

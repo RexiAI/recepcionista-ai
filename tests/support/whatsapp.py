@@ -9,7 +9,7 @@ import json
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
@@ -36,12 +36,12 @@ from tests.support.builders import es_followup, make_tenant_data
 from tests.support.db import make_engine
 
 MADRID = ZoneInfo("Europe/Madrid")
-NOW = datetime(2026, 11, 30, 9, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 11, 30, 9, 0, tzinfo=UTC)
 CALLER = "+34600000001"
 OWNER = "+34600000009"
 TELEPHONY_NUMBER = "+34910000001"
 PHONE_NUMBER_ID = "111"
-TWILIO_TOKEN = "twilio-token"
+TELEPHONY_TOKEN = "twilio-token"
 BASE_URL = "https://example.test"
 VERIFY_TOKEN = "vt"
 APP_SECRET = "app-secret"
@@ -190,7 +190,7 @@ class HttpRig:
 def wa_app(
     tmp_path: Path,
     *,
-    twilio_token: str | None = TWILIO_TOKEN,
+    twilio_token: str | None = TELEPHONY_TOKEN,
     verify_token: str | None = VERIFY_TOKEN,
     app_secret: str | None = APP_SECRET,
     base_url: str | None = BASE_URL,
@@ -230,7 +230,7 @@ def post_twilio(
     path: str,
     params: dict[str, str],
     *,
-    token: str = TWILIO_TOKEN,
+    token: str = TELEPHONY_TOKEN,
     signature: str | None = None,
 ) -> Any:
     sig = signature if signature is not None else twilio_signature(BASE_URL + path, params, token)

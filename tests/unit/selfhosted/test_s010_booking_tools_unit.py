@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -82,6 +82,4 @@ def test_s010_booked_slot_is_exposed_for_the_call_result() -> None:
     assert tools.booking is not None
     assert tools.booking.event_id == "evt-1"
     assert tools.booking.details.name == "Ana"
-    assert tools.booking.slot.start.astimezone(timezone.utc) == datetime(
-        2026, 12, 1, 9, 0, tzinfo=timezone.utc
-    )
+    assert tools.booking.slot.start.astimezone(UTC) == datetime(2026, 12, 1, 9, 0, tzinfo=UTC)

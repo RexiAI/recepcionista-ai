@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import tempfile
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -57,7 +57,7 @@ def test_s010_usage_never_double_counts_a_call_id_and_sums_exact_seconds(
     calls: list[tuple[str, int]],
 ) -> None:
     config = make_tenant()
-    ended = datetime(2026, 11, 15, 12, 0, tzinfo=timezone.utc)
+    ended = datetime(2026, 11, 15, 12, 0, tzinfo=UTC)
     with tempfile.TemporaryDirectory() as tmp:
         service, session, engine = _service(tmp)
         first_seen: dict[str, int] = {}
@@ -86,7 +86,7 @@ def test_s010_usage_month_is_the_tenant_timezone_month_of_call_start(
     service.record_call(make_tenant(timezone=zone), _event("c", seconds, ended))
 
     assert store.months == [f"{started.year}-{started.month:02d}"]
-    assert store.months == [month_key(started.astimezone(timezone.utc), zone)]
+    assert store.months == [month_key(started.astimezone(UTC), zone)]
 
 
 class _RecordingStore:
@@ -133,7 +133,7 @@ def test_s010_call_connects_iff_seconds_remain_at_call_start(minutes: int, used:
     router = SelfHostedInboundRouter(
         _FixedUsage(used),  # type: ignore[arg-type]
         followups,  # type: ignore[arg-type]
-        lambda: datetime(2026, 11, 15, tzinfo=timezone.utc),
+        lambda: datetime(2026, 11, 15, tzinfo=UTC),
     )
 
     connected = router.should_connect(SimpleNamespace(config=config), "CA1", "+34600000000")  # type: ignore[arg-type]

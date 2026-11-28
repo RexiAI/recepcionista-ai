@@ -111,7 +111,7 @@ jobs:
       - run: uv sync --locked --all-extras --dev
       # --strict on the command line (ADR 0006 D4) so the gate holds even if
       # [tool.mypy] strict = true is missing from pyproject.toml.
-      - run: uv run mypy --strict app
+      - run: uv run mypy --strict app tests
 
   security:
     name: Security Scan

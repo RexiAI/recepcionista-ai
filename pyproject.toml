@@ -55,13 +55,15 @@ markers = [
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+target-version = "py311"
 # The standards repo is a vendored git submodule with its own toolchain — never
 # reformat it from here (`ruff format .` otherwise rewrites files inside it).
 extend-exclude = [".standards"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "C90", "N"]
+# UP042 (str, Enum -> StrEnum) would change str()/format() of members; deferred per spec 013.
+ignore = ["UP042"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 6

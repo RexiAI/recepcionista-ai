@@ -81,7 +81,7 @@ def test_s008_ac_008_06_not_ready_raises_with_url_and_stops_process(
         started.append(proc)
         return proc
 
-    monkeypatch.setattr(harness.subprocess, "Popen", spy)
+    monkeypatch.setattr(subprocess, "Popen", spy)
     url = "http://127.0.0.1:9/health"
     sleeper = [sys.executable, "-c", "import time; time.sleep(60)"]
     with pytest.raises(TimeoutError, match=re.escape(url)):
@@ -138,6 +138,7 @@ def test_s008_ac_008_21_missed_call_flow_skips_naming_messaging_token(
     monkeypatch.delenv("E2E_REQUIRED", raising=False)
     with pytest.raises(pytest.skip.Exception) as skipped:
         require_missed_call_env()
+    assert skipped.value.msg is not None
     assert "RECEPTIONIST_MESSAGING_ACCESS_TOKEN" in skipped.value.msg
 
 
@@ -148,4 +149,5 @@ def test_s008_ac_008_30_live_call_skips_naming_public_base_url(
     monkeypatch.delenv("E2E_REQUIRED", raising=False)
     with pytest.raises(pytest.skip.Exception) as skipped:
         require_live_voice_env()
+    assert skipped.value.msg is not None
     assert "E2E_PUBLIC_BASE_URL" in skipped.value.msg

@@ -8,7 +8,7 @@ from hypothesis import strategies as st
 from tests.e2e.support import missing_reason
 from tests.unit.test_s008_repo_hygiene import PLACEHOLDER_PREFIXES, foreign_numbers
 
-NOISE = st.text(alphabet=st.characters(blacklist_characters="+", blacklist_categories=("Nd",)))
+NOISE = st.text(alphabet=st.characters(blacklist_characters="+", blacklist_categories=["Nd"]))
 REAL = st.from_regex(r"\+[2-9][0-9]{9,13}", fullmatch=True).filter(
     lambda n: not n.startswith(PLACEHOLDER_PREFIXES)
 )
