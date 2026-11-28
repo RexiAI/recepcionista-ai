@@ -160,7 +160,11 @@ class ShRig:
 
 @contextmanager
 def sh_app(
-    tmp_path: Path, *, media_url: str | None = MEDIA_URL, **overrides: Any
+    tmp_path: Path,
+    *,
+    media_url: str | None = MEDIA_URL,
+    calendar: FakeCalendar | None = None,
+    **overrides: Any,
 ) -> Iterator[ShRig]:
     """The real app with one selfhosted tenant on fakes; tenant Twilio token set in the env."""
     settings = Settings(
@@ -172,7 +176,8 @@ def sh_app(
         voice_media_stream_url=media_url,
     )
     config = sh_config(**overrides)
-    calendar, messaging = FakeCalendar(), InMemoryMessagingGateway()
+    calendar = calendar if calendar is not None else FakeCalendar()
+    messaging = InMemoryMessagingGateway()
     sms = InMemorySmsGateway(country="ES")
     tenant = TenantContainer(config, calendar, messaging, sms, voice=None)
     sessions = InMemoryCallSessionStore()
