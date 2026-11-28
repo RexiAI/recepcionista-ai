@@ -1,0 +1,87 @@
+# Scheduled E2E against real sandbox providers (spec 008).
+# Derived from .standards/ci/templates/child-ci-python-e2e.yml. Schedule + manual only: no
+# pull_request / pull_request_target trigger, so fork code never runs with these secrets
+# (docs/SECURITY.md §Pwn requests). Without any app secret the job succeeds with a notice.
+
+name: E2E (weekly)
+
+on:
+  schedule:
+    - cron: "0 5 * * 1" # Mondays 05:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One E2E run at a time: runs share sandbox accounts.
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  e2e:
+    name: E2E (sandbox)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Repository variable: unset means a missing credential skips; "1" makes it fail.
+      E2E_REQUIRED: ${{ vars.E2E_REQUIRED }}
+      RECEPTIONIST_TELEPHONY_ACCOUNT_SID: ${{ secrets.RECEPTIONIST_TELEPHONY_ACCOUNT_SID }}
+      RECEPTIONIST_TELEPHONY_AUTH_TOKEN: ${{ secrets.RECEPTIONIST_TELEPHONY_AUTH_TOKEN }}
+      RECEPTIONIST_STT_API_KEY: ${{ secrets.RECEPTIONIST_STT_API_KEY }}
+      RECEPTIONIST_TTS_CREDENTIALS: ${{ secrets.RECEPTIONIST_TTS_CREDENTIALS }}
+      RECEPTIONIST_LLM_API_KEY: ${{ secrets.RECEPTIONIST_LLM_API_KEY }}
+      RECEPTIONIST_MESSAGING_APP_SECRET: ${{ secrets.RECEPTIONIST_MESSAGING_APP_SECRET }}
+      RECEPTIONIST_MESSAGING_ACCESS_TOKEN: ${{ secrets.RECEPTIONIST_MESSAGING_ACCESS_TOKEN }}
+      RECEPTIONIST_CALENDAR_API_KEY: ${{ secrets.RECEPTIONIST_CALENDAR_API_KEY }}
+      RECEPTIONIST_CALENDAR_API_KEY_SECONDARY: ${{ secrets.RECEPTIONIST_CALENDAR_API_KEY_SECONDARY }}
+      E2E_RECIPIENT_PHONE: ${{ secrets.E2E_RECIPIENT_PHONE }}
+      E2E_MESSAGING_PHONE_NUMBER_ID: ${{ secrets.E2E_MESSAGING_PHONE_NUMBER_ID }}
+      E2E_MESSAGING_FOLLOWUP_TEMPLATE: ${{ secrets.E2E_MESSAGING_FOLLOWUP_TEMPLATE }}
+      E2E_CALCOM_EVENT_TYPE_ID: ${{ secrets.E2E_CALCOM_EVENT_TYPE_ID }}
+      E2E_CALENDLY_EVENT_TYPE_URI: ${{ secrets.E2E_CALENDLY_EVENT_TYPE_URI }}
+      E2E_TELEPHONY_FROM_NUMBER: ${{ secrets.E2E_TELEPHONY_FROM_NUMBER }}
+      E2E_VOICE_NUMBER: ${{ secrets.E2E_VOICE_NUMBER }}
+      E2E_PUBLIC_BASE_URL: ${{ secrets.E2E_PUBLIC_BASE_URL }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.3.0
+        with:
+          submodules: true
+      - name: Check for sandbox secrets
+        id: gate
+        run: |
+          if [ -z "${RECEPTIONIST_TELEPHONY_ACCOUNT_SID:-}${RECEPTIONIST_TELEPHONY_AUTH_TOKEN:-}${RECEPTIONIST_STT_API_KEY:-}${RECEPTIONIST_TTS_CREDENTIALS:-}${RECEPTIONIST_LLM_API_KEY:-}${RECEPTIONIST_MESSAGING_APP_SECRET:-}${RECEPTIONIST_MESSAGING_ACCESS_TOKEN:-}${RECEPTIONIST_CALENDAR_API_KEY:-}${RECEPTIONIST_CALENDAR_API_KEY_SECONDARY:-}" ]; then
+            echo "has_secrets=false" >> "$GITHUB_OUTPUT"
+            echo "No E2E secrets configured: skipping the sandbox run (job succeeds)." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "has_secrets=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        if: steps.gate.outputs.has_secrets == 'true'
+        with:
+          python-version-file: .python-version
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        if: steps.gate.outputs.has_secrets == 'true'
+        with:
+          enable-cache: true
+      - name: Install dependencies
+        if: steps.gate.outputs.has_secrets == 'true'
+        run: uv sync --locked --all-extras --dev
+      - name: Run E2E
+        if: steps.gate.outputs.has_secrets == 'true'
+        # The explicit -m e2e overrides the -m 'not e2e' in addopts.
+        run: uv run pytest -m e2e tests/e2e --junitxml=reports/e2e-junit.xml
+      - name: Upload E2E artifacts
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-artifacts
+          path: reports/
+          retention-days: 14
+      - name: Upload provider access record
+        if: always() && hashFiles('reports/e2e-provider-access.txt') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-provider-access
+          path: reports/e2e-provider-access.txt
+          retention-days: 90

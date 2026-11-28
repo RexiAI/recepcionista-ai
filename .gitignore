@@ -28,3 +28,6 @@ config/tenants/*.yml
 
 # Playwright MCP tool output
 .playwright-mcp/
+
+# E2E run artifacts (spec 008)
+reports/
