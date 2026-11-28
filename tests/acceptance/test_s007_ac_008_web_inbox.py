@@ -6,10 +6,10 @@ from contextlib import AbstractContextManager
 from datetime import timedelta
 from html.parser import HTMLParser
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlencode
 
 from fastapi.testclient import TestClient
-from httpx import Response
 
 from app.domain.conversation import ConversationState, MessageDirection
 from app.domain.messaging import MessagingError, MessagingErrorCode
@@ -47,8 +47,8 @@ def conversation_url(token: str = TOKEN_A, phone: str = DIGITS) -> str:
     return f"/v1/inbox/{token}/c/{phone}"
 
 
-def post(rig: HttpRig, suffix: str, fields: dict[str, str]) -> Response:
-    response: Response = rig.client.post(
+def post(rig: HttpRig, suffix: str, fields: dict[str, str]) -> Any:
+    response: Any = rig.client.post(
         conversation_url() + suffix,
         content=urlencode(fields),
         headers=FORM,
@@ -57,7 +57,7 @@ def post(rig: HttpRig, suffix: str, fields: dict[str, str]) -> Response:
     return response
 
 
-def reply(rig: HttpRig, text: str, csrf: str | None = None) -> Response:
+def reply(rig: HttpRig, text: str, csrf: str | None = None) -> Any:
     token = csrf if csrf is not None else csrf_for(TOKEN_A, CALLER)
     return post(rig, "/reply", {"text": text, "csrf": token})
 

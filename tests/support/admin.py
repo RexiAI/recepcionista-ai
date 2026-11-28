@@ -7,14 +7,13 @@ import re
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
-from httpx import Response
 
 from app.core.config import Settings
 from app.core.container import build_container
@@ -25,7 +24,7 @@ from app.main import create_app
 ADMIN_PASSWORD = "s3cret"
 SESSION_SECRET = "session-secret-for-tests"
 ORIGIN = "https://testserver"
-NOW = datetime(2026, 11, 26, 10, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 11, 26, 10, 0, tzinfo=UTC)
 STAFF_DEFAULT: tuple[tuple[str, str, bool], ...] = (("Juan", "juan", True), ("Ana", "ana", False))
 CSRF_FIELD = re.compile(r'name="csrf" value="([^"]+)"')
 
@@ -96,8 +95,8 @@ class AdminRig:
     def text(self, tenant_id: str = "acme") -> str:
         return self.file(tenant_id).read_text(encoding="utf-8")
 
-    def login(self, tenant_id: str = "acme", password: str = ADMIN_PASSWORD) -> Response:
-        response: Response = self.client.post(
+    def login(self, tenant_id: str = "acme", password: str = ADMIN_PASSWORD) -> Any:
+        response: Any = self.client.post(
             f"/v1/admin/{tenant_id}/login", data={"password": password}
         )
         return response
@@ -114,11 +113,11 @@ class AdminRig:
         *,
         csrf: str | None = None,
         origin: str | None = ORIGIN,
-    ) -> Response:
+    ) -> Any:
         """POST the form; the session's CSRF token is added unless ``csrf`` is given."""
         form = {"csrf": csrf if csrf is not None else self.csrf(tenant_id), **data}
         headers = {"origin": origin} if origin else {}
-        response: Response = self.client.post(f"/v1/admin/{tenant_id}", data=form, headers=headers)
+        response: Any = self.client.post(f"/v1/admin/{tenant_id}", data=form, headers=headers)
         return response
 
 
