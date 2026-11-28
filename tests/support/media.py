@@ -241,6 +241,7 @@ def media_app(
     tmp_path: Path,
     *,
     replies: Sequence[Any] = (),
+    llm: ScriptedLlm | None = None,
     stt: FakeStt | None = None,
     tts: FakeTts | None = None,
     vad: VADAnalyzer | None = None,
@@ -253,7 +254,8 @@ def media_app(
     tenant_overrides.setdefault("tenant_id", "t1")
     with sh_app(tmp_path, **tenant_overrides) as sh:
         clock = FakeClock()
-        rig = MediaRig(sh, stt or FakeStt(), tts or FakeTts(), ScriptedLlm(list(replies)), clock)
+        scripted = llm or ScriptedLlm(list(replies))
+        rig = MediaRig(sh, stt or FakeStt(), tts or FakeTts(), scripted, clock)
         stt_registry, tts_registry = SttProviderRegistry(), TtsProviderRegistry()
         llm_registry = LlmProviderRegistry()
         stt_registry.register("deepgram", _builder(rig, "stt", rig.stt))
