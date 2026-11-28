@@ -13,7 +13,7 @@ import os
 import secrets
 import socket
 import subprocess
-import time
+import sys
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -26,12 +26,13 @@ import yaml
 
 from app.core.webhook_signatures import twilio_signature
 from tests.e2e.support import ROOT, require_env
+from tests.support import readiness
 
 log = logging.getLogger(__name__)
 
-POLL_INTERVAL = 0.25
-READY_DEADLINE = 30.0
-LOCALHOST = "127.0.0.1"
+POLL_INTERVAL = readiness.POLL_INTERVAL
+wait_ready = readiness.wait_http_ready
+LOCALHOST = readiness.LOCALHOST
 REPORTS = ROOT / "reports"
 PROVIDER_ACCESS = REPORTS / "e2e-provider-access.txt"
 BOOKING_DOMAIN = "e2e.example.test"
@@ -84,37 +85,7 @@ def require_live_voice_env() -> dict[str, str]:
     return require_env(*VOICE_ENV)
 
 
-def free_port() -> int:
-    with socket.socket() as sock:
-        sock.bind((LOCALHOST, 0))
-        return int(sock.getsockname()[1])
-
-
 # --- live server ---------------------------------------------------------------
-
-
-def _answers_ok(get: Callable[[str], Any], url: str) -> bool:
-    try:
-        return bool(get(url).status_code == 200)
-    except httpx.HTTPError:
-        return False
-
-
-def wait_ready(
-    url: str,
-    deadline_s: float = READY_DEADLINE,
-    *,
-    get: Callable[[str], Any] = httpx.get,
-    clock: Callable[[], float] = time.monotonic,
-    pause: Callable[[float], None] = time.sleep,
-) -> None:
-    """Poll ``url`` until it answers 200; ``TimeoutError`` naming the URL on expiry."""
-    end = clock() + deadline_s
-    while clock() < end:
-        if _answers_ok(get, url):
-            return
-        pause(POLL_INTERVAL)
-    raise TimeoutError(f"{url} did not answer 200 within {deadline_s}s")
 
 
 def _stop(proc: subprocess.Popen[bytes]) -> None:
@@ -132,21 +103,48 @@ def launch(
     env: Mapping[str, str],
     health_url: str,
     log_path: Path,
-    deadline_s: float = READY_DEADLINE,
+    deadline_s: float | None = None,
+    *,
+    pass_fds: tuple[int, ...] = (),
 ) -> Iterator[None]:
     """Run ``command`` until the block ends; ready only after ``health_url`` answered 200."""
     SERVER_LOGS.append(log_path)
     with log_path.open("wb") as server_log:
-        proc = subprocess.Popen(command, env=dict(env), stdout=server_log, stderr=subprocess.STDOUT)
+        proc = subprocess.Popen(
+            command,
+            env=dict(env),
+            stdout=server_log,
+            stderr=subprocess.STDOUT,
+            pass_fds=pass_fds,
+        )
         try:
-            wait_ready(health_url, deadline_s)
+            try:
+                wait_ready(
+                    health_url,
+                    deadline_s,
+                    alive=lambda: proc.poll() is None,
+                    log_path=log_path,
+                )
+            except readiness.ServerStartupError as error:
+                raise readiness.ServerStartupError(
+                    f"child exited with code {proc.returncode} before ready: {error}"
+                ) from None
             yield
         finally:
             _stop(proc)
 
 
-def uvicorn_command(port: int) -> list[str]:
-    return ["uv", "run", "uvicorn", "app.main:app", "--host", LOCALHOST, "--port", str(port)]
+def uvicorn_command(sock: socket.socket) -> list[str]:
+    return [
+        sys.executable,
+        "-m",
+        "uvicorn",
+        "app.main:app",
+        "--host",
+        LOCALHOST,
+        "--fd",
+        str(sock.fileno()),
+    ]
 
 
 def server_env(tmp: Path, extra: Mapping[str, str]) -> dict[str, str]:
