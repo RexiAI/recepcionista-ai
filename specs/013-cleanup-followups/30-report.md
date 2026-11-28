@@ -48,3 +48,4 @@ From 45-decisions.md:
 
 ## Remediation record
 Phase 1: one BLOCK (traceability, attempt 1), resolved at phase 1 attempt 2. Phase 2: none. Source: 25-verification.md (SPEC_LOOP_COUNT=1, SPEC_PHASE1_RETRIES=1, SPEC_PHASE2_RETRIES=0).
+PR: https://github.com/RexiAI/recepcionista-ai/pull/24 (6 commits)
