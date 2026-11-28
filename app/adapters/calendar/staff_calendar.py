@@ -21,13 +21,17 @@ from app.core.tenant_config import TenantConfig
 from app.domain.caller import CallerDetails
 from app.domain.errors import CalendarError, CalendarErrorKind
 from app.domain.events import Slot
-from app.domain.ports import CalendarBookResult, CalendarSlotsResult
+from app.domain.ports import CalendarBookResult, CalendarCancelResult, CalendarSlotsResult
 from app.domain.result import Err, Ok
 
 log = logging.getLogger(__name__)
 
 UNAVAILABLE = CalendarError(CalendarErrorKind.UNAVAILABLE, "calendar provider unavailable")
 SLOT_TAKEN = CalendarError(CalendarErrorKind.SLOT_TAKEN, "slot is no longer free")
+CANCEL_FAILED = CalendarError(CalendarErrorKind.CANCEL_FAILED, "the provider did not cancel")
+UNKNOWN_BOOKING = CalendarError(CalendarErrorKind.UNKNOWN_BOOKING, "unknown booking reference")
+# Static on purpose: the reason reaches the provider, so it must carry no caller data.
+CANCELLATION_REASON = "Cancelled: the caller did not confirm the booking."
 
 Response = Ok[httpx.Response] | Err[CalendarError]
 
@@ -78,6 +82,12 @@ class StaffCalendarGateway(ABC):
             return attendee
         return self._create_booking(event_type, slot, attendee.value)
 
+    def cancel(self, booking_ref: str) -> CalendarCancelResult:
+        """Cancel a provider booking; a blank reference never leaves this process."""
+        if not booking_ref.strip():
+            return Err(UNKNOWN_BOOKING)
+        return self._cancel(booking_ref)
+
     @abstractmethod
     def _fetch_slots(
         self, staff_id: str, event_type: str, start: datetime, end: datetime
@@ -89,10 +99,43 @@ class StaffCalendarGateway(ABC):
     ) -> CalendarBookResult: ...
 
     @abstractmethod
+    def _cancel(self, booking_ref: str) -> CalendarCancelResult: ...
+
+    @abstractmethod
     def _is_slot_taken(self, response: httpx.Response) -> bool: ...
 
     def _headers(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self._api_key}"}
+
+    def _cancel_send(
+        self, url: str, *, headers: Mapping[str, str], json: dict[str, str]
+    ) -> CalendarCancelResult:
+        """One logical cancellation request; every failure is a value and one WARNING.
+
+        The warning names the tenant, the upstream status and the error kind — never the
+        booking reference or the upstream body, which may carry customer data.
+        """
+        result = self._http.request("POST", url, headers=headers, json=json)
+        if isinstance(result, Err):
+            return self._cancel_failed(result.error.status)
+        response = result.value
+        if response.is_success:
+            return Ok(None)
+        if response.status_code == 404:
+            return self._cancel_failed(404, CalendarErrorKind.UNKNOWN_BOOKING)
+        return self._cancel_failed(response.status_code)
+
+    def _cancel_failed(
+        self, status: int | None, kind: CalendarErrorKind = CalendarErrorKind.CANCEL_FAILED
+    ) -> Err[CalendarError]:
+        log.warning(
+            "booking cancel failed: tenant=%s status=%s kind=%s",
+            self._config.tenant_id,
+            "none" if status is None else status,
+            kind.value,
+        )
+        error = UNKNOWN_BOOKING if kind is CalendarErrorKind.UNKNOWN_BOOKING else CANCEL_FAILED
+        return Err(error)
 
     def _send(
         self,

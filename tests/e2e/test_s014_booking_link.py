@@ -23,7 +23,12 @@ import pytest
 
 from app.domain.caller import CallerDetails
 from app.domain.events import Slot
-from app.domain.ports import CalendarBookResult, CalendarGateway, CalendarSlotsResult
+from app.domain.ports import (
+    CalendarBookResult,
+    CalendarCancelResult,
+    CalendarGateway,
+    CalendarSlotsResult,
+)
 from tests.e2e.flow import Flow, flow_app
 from tests.e2e.harness import MESSAGING_TOKEN, MISSED_CALL_ENV, PHONE_NUMBER_ID, base_tenant
 from tests.e2e.support import require_env
@@ -50,6 +55,10 @@ class RecordingCalendar:
     def book(self, slot: Slot, details: CallerDetails) -> CalendarBookResult:
         self.calls.append("book")
         return self._inner.book(slot, details)
+
+    def cancel(self, booking_ref: str) -> CalendarCancelResult:
+        self.calls.append("cancel")
+        return self._inner.cancel(booking_ref)
 
 
 @dataclass(frozen=True)

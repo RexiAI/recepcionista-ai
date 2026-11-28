@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, tzinfo
 from app.domain.caller import CallerDetails
 from app.domain.errors import CalendarError, CalendarErrorKind
 from app.domain.events import BusyPeriod, Slot
-from app.domain.ports import CalendarBookResult, CalendarSlotsResult
+from app.domain.ports import CalendarBookResult, CalendarCancelResult, CalendarSlotsResult
 from app.domain.rendering import render_event_description
 from app.domain.result import Err, Ok
 
@@ -28,12 +28,15 @@ class InMemoryCalendarGateway:
         *,
         available: bool = True,
         book_failure: CalendarError | None = None,
+        cancel_failure: CalendarError | None = None,
     ) -> None:
         self._slot_length = slot_length
         self._timezone = timezone
         self._available = available
         self._book_failure = book_failure
+        self._cancel_failure = cancel_failure
         self._busy: list[BusyPeriod] = []
+        self._next_id = 1
         self.booked: dict[str, Slot] = {}
         self.descriptions: dict[str, str] = {}
 
@@ -59,11 +62,30 @@ class InMemoryCalendarGateway:
         if not self._is_free(slot):
             return Err(CalendarError(CalendarErrorKind.SLOT_TAKEN, "slot is no longer free"))
 
-        event_id = f"gcal-event-{len(self.booked) + 1}"
+        event_id = f"gcal-event-{self._next_id}"
+        self._next_id += 1
         self.booked[event_id] = slot
         self.descriptions[event_id] = render_event_description(details)
         self._busy.append(BusyPeriod(start=slot.start, end=slot.end))
         return Ok(event_id)
+
+    def cancel(self, booking_ref: str) -> CalendarCancelResult:
+        """Free a booked window again; an unknown reference is a value, never an exception."""
+        if not booking_ref.strip():
+            return Err(CalendarError(CalendarErrorKind.UNKNOWN_BOOKING, "blank booking reference"))
+        if self._cancel_failure is not None:
+            return Err(self._cancel_failure)
+        slot = self.booked.get(booking_ref)
+        if slot is None:
+            return Err(
+                CalendarError(CalendarErrorKind.UNKNOWN_BOOKING, "unknown booking reference")
+            )
+        del self.booked[booking_ref]
+        self.descriptions.pop(booking_ref, None)
+        period = BusyPeriod(start=slot.start, end=slot.end)
+        if period in self._busy:
+            self._busy.remove(period)
+        return Ok(None)
 
     def _candidates(self, start: datetime, end: datetime) -> list[Slot]:
         cursor = self._aligned(start)

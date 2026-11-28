@@ -181,11 +181,12 @@ class CallProcessor(FrameProcessor):
         await self._settle(live, result)
 
     async def _settle(self, live: LiveTurn, result: TurnResult | None) -> None:
-        self._release(live)
         if was_cancelled(result, live.cancel):
             if result is not None:
-                self._session.abandon_turn(live.turn, result)
+                await asyncio.to_thread(self._session.abandon_turn, live.turn, result)
+            self._release(live)
             return
+        self._release(live)
         if result is None:
             await self._say(self._flow.generic_error)
             return

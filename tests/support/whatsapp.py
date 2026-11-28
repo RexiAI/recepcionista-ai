@@ -27,7 +27,7 @@ from app.core.tenants import TenantContainer, TenantRegistry
 from app.domain.caller import CallerDetails
 from app.domain.errors import CalendarError, CalendarErrorKind
 from app.domain.events import Slot
-from app.domain.ports import CalendarBookResult, CalendarSlotsResult
+from app.domain.ports import CalendarBookResult, CalendarCancelResult, CalendarSlotsResult
 from app.domain.result import Err, Ok
 from app.main import create_app
 from app.repositories.conversation_store import ConversationStore
@@ -87,13 +87,15 @@ def slot(day: int, hour: int, staff: str = "ana") -> Slot:
 
 
 class FakeCalendar:
-    """A staff-aware calendar fake that records bookings."""
+    """A staff-aware calendar fake that records bookings and cancels."""
 
     def __init__(self) -> None:
         self.slots: list[Slot] = []
         self.list_error: CalendarError | None = None
         self.book_error: CalendarError | None = None
+        self.cancel_error: CalendarError | None = None
         self.booked: list[tuple[Slot, CallerDetails]] = []
+        self.cancels: list[str] = []
         # Spec 014: a booking-link tenant must never reach the calendar, so callers assert no list.
         self.listed: list[str | None] = []
 
@@ -110,6 +112,12 @@ class FakeCalendar:
             return Err(self.book_error)
         self.booked.append((slot, details))
         return Ok(f"evt-{len(self.booked)}")
+
+    def cancel(self, booking_ref: str) -> CalendarCancelResult:
+        self.cancels.append(booking_ref)
+        if self.cancel_error is not None:
+            return Err(self.cancel_error)
+        return Ok(None)
 
 
 def taken() -> CalendarError:

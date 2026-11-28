@@ -49,6 +49,11 @@ findings and the recorded error shapes are in `docs/research/calendar-provider-a
   never sent to Calendly (Calendly would text it). Confirmations go to the customer via
   WhatsApp, never by email.
 - Calendly Free allows one event type, so multi-staff tenants need a paid Calendly plan.
+- A booking made by a voice turn whose confirmation was never spoken is cancelled through
+  the provider's cancel endpoint when that turn was abandoned before the confirmation was
+  spoken; a failed cancel is logged and recorded in the conversation, never raised to the
+  call. Cancellation needs no new environment variable and no new YAML key: it reuses the
+  tenant's `calendar.api_key_env` secret.
 
 ## Getting started
 

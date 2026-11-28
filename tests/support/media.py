@@ -12,6 +12,7 @@ import json
 import threading
 import time
 from collections.abc import Callable, Iterator, Sequence
+from concurrent.futures import Future
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -54,6 +55,7 @@ from tests.support.selfhosted import (
     ShRig,
     sh_app,
 )
+from tests.support.whatsapp import FakeCalendar
 
 LOUD_ULAW = b"\x00\x80" * 80  # a loud square wave (a constant would read as silence)
 SILENT_ULAW = b"\xff" * 160
@@ -106,6 +108,15 @@ class FakeStt(FrameProcessor):
         kind = TranscriptionFrame if final else InterimTranscriptionFrame
         stamp = datetime.now(tz=UTC).isoformat()
         self._emit(kind(text=text, user_id="", timestamp=stamp, language=Language(language)))
+
+    def say_nowait(self, text: str, language: str = "es-ES") -> Future[None]:
+        """Queue a final transcript without waiting for the pipeline to finish handling it."""
+        assert self._loop is not None, "pipeline not started"
+        stamp = datetime.now(tz=UTC).isoformat()
+        frame = TranscriptionFrame(
+            text=text, user_id="", timestamp=stamp, language=Language(language)
+        )
+        return asyncio.run_coroutine_threadsafe(self.push_frame(frame), self._loop)
 
     def vad_start(self) -> None:
         self._emit(VADUserStartedSpeakingFrame())
@@ -246,13 +257,14 @@ def media_app(
     tts: FakeTts | None = None,
     vad: VADAnalyzer | None = None,
     sleep: Callable[[float], Any] | None = None,
+    calendar: FakeCalendar | None = None,
     extra_stt: dict[str, Any] | None = None,
     extra_tts: dict[str, Any] | None = None,
     **tenant_overrides: Any,
 ) -> Iterator[MediaRig]:
     """The real app with a ``t1`` selfhosted tenant; STT/TTS/LLM/VAD are the fakes above."""
     tenant_overrides.setdefault("tenant_id", "t1")
-    with sh_app(tmp_path, **tenant_overrides) as sh:
+    with sh_app(tmp_path, calendar=calendar, **tenant_overrides) as sh:
         clock = FakeClock()
         scripted = llm or ScriptedLlm(list(replies))
         rig = MediaRig(sh, stt or FakeStt(), tts or FakeTts(), scripted, clock)

@@ -84,3 +84,33 @@ Sources:
 - https://www.calendly.com/pricing
 - https://developer.calendly.com/api-docs/calendly-api/scheduled-events/create-event-invitee.md
 - https://developer.calendly.com/api-docs/calendly-api/event-types/list-event-type-available-times.md
+
+## Cancellation
+
+A booking made by a voice turn whose confirmation was never spoken is cancelled through
+the provider's cancel endpoint. Cancellation needs no new environment variable and no new
+YAML key: it reuses the secret named by `calendar.api_key_env`, read once at build time.
+The cancellation reason is a module constant, so no caller name, phone or email reaches
+the provider in the URL or the body.
+
+### Cal.com
+
+- Method and path: `POST https://api.cal.com/v2/bookings/{bookingUid}/cancel` — the
+  booking reference is percent-encoded into that one path segment.
+- Required header: `cal-api-version: 2026-02-25`, plus `Authorization: Bearer <api key>`.
+- Body key: `cancellationReason` (static reason, no caller data).
+- Success status: `200`. `404` means the booking is unknown; any other non-2xx is a
+  failed cancel and is never retried beyond the shared client's budget.
+- Source: https://cal.com/docs/api-reference/v2/bookings/cancel-a-booking
+
+### Calendly
+
+- Method and path: `POST https://api.calendly.com/scheduled_events/{event_uuid}/cancellation`.
+  An invitee reference is first resolved with a `GET`, reading the documented
+  `resource.event` field; anything off `api.calendly.com` is refused before a request.
+- Header: `Authorization: Bearer <api key>`.
+- Body key: `reason` (static reason, no caller data).
+- Success status: `201`. `404` on the resolution `GET` means the booking is unknown; any
+  other failure is a failed cancel.
+- Source: https://developer.calendly.com/api-docs/calendly-api/scheduled-events/create-scheduled-event-cancellation
+- Invitee reference: https://developer.calendly.com/api-docs/calendly-api/scheduled-events/create-event-invitee
