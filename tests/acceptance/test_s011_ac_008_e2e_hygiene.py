@@ -25,9 +25,8 @@ def test_s011_ac_011_35_missing_credentials_skip_with_reason() -> None:
     )
     assert run.returncode == 0, run.stdout + run.stderr
     skipped = [line for line in run.stdout.splitlines() if line.startswith("SKIPPED")]
-    assert skipped and all(
-        "RECEPTIONIST_STT_API_KEY" in line or "RECEPTIONIST_TTS" in line for line in skipped
-    )
+    named = re.compile(r"missing env var\(s\): [A-Z][A-Z0-9_]*")
+    assert skipped and all(named.search(line) for line in skipped)
     assert any("RECEPTIONIST_STT_API_KEY" in line for line in skipped)
 
 

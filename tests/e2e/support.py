@@ -7,7 +7,7 @@ import base64
 import os
 import time
 import wave
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -55,11 +55,22 @@ PHRASES = {
 RUN_SECONDS = 30.0
 
 
+def missing_reason(missing: Iterable[str]) -> str:
+    """Skip/fail reason naming every missing variable once, sorted; never a value."""
+    return f"missing env var(s): {', '.join(sorted(set(missing)))}"
+
+
 def require_env(*names: str) -> dict[str, str]:
-    """The named env vars, or skip the test with a reason naming every missing one."""
+    """The named env vars; else skip (fail when ``E2E_REQUIRED=1``) naming each missing one.
+
+    The reason never carries a value, only names.
+    """
     missing = [name for name in names if not os.environ.get(name)]
     if missing:
-        pytest.skip(f"missing env var(s): {', '.join(missing)}")
+        reason = missing_reason(missing)
+        if os.environ.get("E2E_REQUIRED") == "1":
+            pytest.fail(reason)
+        pytest.skip(reason)
     return {name: os.environ[name] for name in names}
 
 
