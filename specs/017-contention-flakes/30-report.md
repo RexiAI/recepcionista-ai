@@ -169,3 +169,4 @@ that is stage 5b's job.
 | Complexity (carried) | 0 FAIL / 3 advisory WARN; ruff `C90` ≤ 6 clean |
 | Final test status | GREEN — 1090 passed, 1 skipped, 28 deselected, exit 0 (reused, hash `a324da1f…`) |
 | Remediation | none; phase 1 attempt 1 of 3, no BLOCK |
+PR: https://github.com/RexiAI/recepcionista-ai/pull/29 (6 commits + merge of origin/main)
