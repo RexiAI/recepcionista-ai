@@ -19,9 +19,7 @@ import httpx
 import pytest
 
 from tests.e2e.harness import (
-    LOCALHOST,
     PUBLIC_BASE_VAR,
-    free_port,
     launch,
     require_live_voice_env,
     server_env,
@@ -41,6 +39,7 @@ from tests.e2e.support import (
     transcripts,
     ws_call,
 )
+from tests.support.readiness import listening_socket, url_for
 
 pytestmark = pytest.mark.e2e
 CALLS_API = "https://api.twilio.com/2010-04-01/Accounts"
@@ -88,13 +87,17 @@ def voice_server(tmp_path: Path) -> Iterator[Path]:
     write_tenant(tmp_path / "tenants", data)
     base = env[PUBLIC_BASE_VAR].rstrip("/")
     stream = f"wss://{urlsplit(base).netloc}/v1/voice/media-stream"
-    port = free_port()
     extra = {"RECEPTIONIST_PUBLIC_BASE_URL": base, "RECEPTIONIST_VOICE_MEDIA_STREAM_URL": stream}
     log = tmp_path / "voice-server.log"
-    with launch(
-        uvicorn_command(port), server_env(tmp_path, extra), f"http://{LOCALHOST}:{port}/health", log
-    ):
-        yield tmp_path
+    with listening_socket() as sock:
+        with launch(
+            uvicorn_command(sock),
+            server_env(tmp_path, extra),
+            f"{url_for(sock)}/health",
+            log,
+            pass_fds=(sock.fileno(),),
+        ):
+            yield tmp_path
 
 
 def used_seconds(directory: Path) -> int:
