@@ -31,7 +31,11 @@ whatsapp:                     # required for every tenant
   phone_number_id: "999999999999999"   # non-empty string; unique across tenants
   templates:                  # template name -> provider template name
     missed_call: missed_call_v1
-    # missed_call_followup: missed_call_v1   # required for meta_cloud; approved Meta template with a quick-reply button
+    # missed_call_followup: missed_call_v1   # required for meta_cloud; approved Meta template.
+    #   Without booking_url it carries the business name plus a "see slots" quick-reply button.
+    #   With booking_url set it must be re-approved as a template whose single body placeholder
+    #   receives the link and which has NO quick-reply buttons (Meta requires an approved template
+    #   for business-initiated messages outside the 24 h window).
   # access_token_env: MESSAGING_ACCESS_TOKEN_EXAMPLE   # NAME of the env var holding the Meta access token; required for meta_cloud
   #
   # Global (not per-tenant) env settings for the webhooks: RECEPTIONIST_TELEPHONY_AUTH_TOKEN,
