@@ -155,5 +155,6 @@ decision above was made against the tree as it stood, which matched exactly.
 
 ## PR
 
-Not opened, not committed, not pushed — stage 5a never commits or pushes; stage 5b (PR
-Opener) owns the branch commit, push, and draft PR.
+PR: https://github.com/RexiAI/recepcionista-ai/pull/27 (draft, base `main`, head
+`spec/014-booksy-booking-link`, 4 task commits)
+At: 2026-11-28T14:43:42Z
