@@ -1,0 +1,365 @@
+# 018-admin-created-users — Verification (stage 4)
+
+Attempt 1, phase 1 (first full run).
+
+**Verdict: FAIL** — gate `traceability` exited 1 with 6 findings.
+
+## Evidence: scenario traceability
+
+command: .standards/scripts/check-scenario-traceability.sh --spec 018-admin-created-users --json
+exit: 1
+at: 2026-12-10T14:19:44Z
+
+{
+  "checks": [1, 2],
+  "passes": ["AC-018-01 — traced to a test", "AC-018-02 — traced to a test", "AC-018-03 — traced to a test", "AC-018-04 — traced to a test", "AC-018-05 — traced to a test", "AC-018-06 — traced to a test", "AC-018-07 — traced to a test", "AC-018-08 — traced to a test", "AC-018-14 — traced to a test", "AC-018-15 — traced to a test", "AC-018-16 — traced to a test", "AC-018-17 — traced to a test", "AC-018-18 — traced to a test", "AC-018-19 — traced to a test", "AC-018-20 — traced to a test", "AC-018-21 — traced to a test", "AC-018-23 — traced to a test", "AC-018-24 — traced to a test", "AC-018-25 — traced to a test", "AC-018-26 — traced to a test", "AC-018-27 — traced to a test", "AC-018-28 — traced to a test", "AC-018-29 — traced to a test", "AC-018-30 — traced to a test", "AC-018-31 — traced to a test", "AC-018-32 — traced to a test", "AC-018-33 — traced to a test", "AC-018-34 — traced to a test", "AC-018-35 — traced to a test", "AC-018-36 — traced to a test", "AC-018-37 — traced to a test", "AC-018-38 — traced to a test", "AC-018-39 — traced to a test", "AC-018-40 — traced to a test", "AC-018-41 — traced to a test"],
+  "fails": ["AC-018-09 — scenario defined in specs/018-admin-created-users/20-acceptance/ but no test references it.  Add a test named after this ID, or confirm with 10-tasks.md that it's obsolete  and remove the scenario instead of leaving it untraced.", "AC-018-10 — scenario defined in specs/018-admin-created-users/20-acceptance/ but no test references it.  Add a test named after this ID, or confirm with 10-tasks.md that it's obsolete  and remove the scenario instead of leaving it untraced.", "AC-018-11 — scenario defined in specs/018-admin-created-users/20-acceptance/ but no test references it.  Add a test named after this ID, or confirm with 10-tasks.md that it's obsolete  and remove the scenario instead of leaving it untraced.", "AC-018-12 — scenario defined in specs/018-admin-created-users/20-acceptance/ but no test references it.  Add a test named after this ID, or confirm with 10-tasks.md that it's obsolete  and remove the scenario instead of leaving it untraced.", "AC-018-13 — scenario defined in specs/018-admin-created-users/20-acceptance/ but no test references it.  Add a test named after this ID, or confirm with 10-tasks.md that it's obsolete  and remove the scenario instead of leaving it untraced.", "AC-018-22 — scenario defined in specs/018-admin-created-users/20-acceptance/ but no test references it.  Add a test named after this ID, or confirm with 10-tasks.md that it's obsolete  and remove the scenario instead of leaving it untraced."]
+}
+
+## Evidence: full test suite
+
+command: uv run pytest
+exit: 0
+at: 2026-12-10T14:19:55Z
+Test-run hash: 27e6a2e345c138822a313757461baf3798378a2dd2561c7b28ab2f58762bd1eb
+
+SUMMARY: mode=run exit=0 signal=0 log_lines=19 log=/tmp/pipeline/018-verifier-full-suite.log
+1269 passed, 32 deselected in 466.26s (0:07:46)
+(pre-run hash identical: 27e6a2e3…bd1eb — tree unchanged during run; 0 skipped; 32 deselected by the project's pytest marker config)
+full log: §Raw log: full test suite
+
+Finding (baseline repair, not a gate failure): 5 tests (s011_13, s016_35/36/37, s012_11) were red at `main` before this spec; the human approved a test-data-only repair in this branch (no `app/` change).
+
+## Evidence: complexity gate
+
+command: uv run ruff check .
+exit: 0
+at: 2026-12-10T14:27:49Z
+
+All checks passed!
+
+command: uv run ruff format --check .
+exit: 0
+at: 2026-12-10T14:27:49Z
+
+423 files already formatted
+
+command: uv run mypy --strict app
+exit: 0
+at: 2026-12-10T14:27:49Z
+
+Success: no issues found in 140 source files
+
+## Evidence: design-principles gate
+
+command: .standards/scripts/check-code-principles.sh app
+exit: 0
+at: 2026-12-10T14:27:56Z
+
+Checking design principles in: app (tier: mvp)
+
+WARN Cyclomatic complexity >6 (python): app/services/whatsapp_booking.py:50:59:_price_line:CC=7 [approximate heuristic — comprehension/decorator forms can inflate the count; ADR 0006 warn phase]
+WARN Cyclomatic complexity >6 (python): app/services/booking_tools.py:176:190:_find_slots:CC=8 [approximate heuristic — comprehension/decorator forms can inflate the count; ADR 0006 warn phase]
+WARN Cyclomatic complexity >6 (python): app/adapters/voice/selfhosted/llm.py:104:118:build:CC=7 [approximate heuristic — comprehension/decorator forms can inflate the count; ADR 0006 warn phase]
+WARN Cyclomatic complexity >6 (python): app/adapters/messaging/meta_inbound.py:25:37:_reply:CC=12 [approximate heuristic — comprehension/decorator forms can inflate the count; ADR 0006 warn phase]
+WARN Cyclomatic complexity >6 (python): app/adapters/messaging/meta_inbound.py:37:44:_profile_name:CC=7 [approximate heuristic — comprehension/decorator forms can inflate the count; ADR 0006 warn phase]
+WARN Cyclomatic complexity >6 (python): app/adapters/messaging/meta_inbound.py:69:82:inbound_events:CC=7 [approximate heuristic — comprehension/decorator forms can inflate the count; ADR 0006 warn phase]
+
+--- DRY ---
+WARN Possible duplication (4x identical 4-line block, first at app/api/routers/admin/preview.py:29): request: Request, /container: ContainerDep, /settings: SettingsDep, /tenant_id: str,
+WARN Possible duplication (4x identical 4-line block, first at app/api/routers/admin/preview.py:30): container: ContainerDep, /settings: SettingsDep, /auth: AuthDep, /request: Request,
+WARN Possible duplication (3x identical 4-line block, first at app/api/routers/admin/user_page_routes.py:125): user_id: int, /request: Request, /container: ContainerDep, /tenant_id: str,
+WARN Possible duplication (3x identical 4-line block, first at app/adapters/messaging/in_memory.py:50): to: str, /template_name: str, /params: Mapping[str, str], /self,
+WARN Possible duplication (3x identical 4-line block, first at app/adapters/messaging/in_memory.py:51): template_name: str, /params: Mapping[str, str], /buttons: Sequence[Button] = (), /to: str,
+WARN Possible duplication (3x identical 4-line block, first at app/adapters/messaging/in_memory.py:49): self, /to: str, /template_name: str, /def send_template(
+WARN Possible duplication (3x identical 4-line block, first at app/api/routers/admin/user_page_routes.py:126): request: Request, /container: ContainerDep, /settings: SettingsDep, /user_id: int,
+WARN Possible duplication (3x identical 4-line block, first at app/adapters/calendar/calcom.py:72): if isinstance(sent, Err): /return sent /try: /)
+WARN Possible duplication (3x identical 4-line block, first at app/api/routers/admin/user_page_routes.py:127): container: ContainerDep, /settings: SettingsDep, /service: TenantUserServiceDep, /request: Request,
+WARN Possible duplication (2x identical 4-line block, first at app/adapters/messaging/in_memory.py:12): validate_rows, /) /from app.domain.ports import MessagingResult /validate_buttons,
+
+--- YAGNI ---
+PASS YAGNI (python): no premature abstractions detected
+
+--- SOLID ---
+WARN SRP: possible god file (python) — app/services/booking_tools.py: 230 lines, 19 methods (split by responsibility)
+WARN SRP: possible god file (python) — app/core/tenant_config.py: 322 lines, 20 methods (split by responsibility)
+WARN SRP: possible god file (python) — app/core/tenant_factories.py: 145 lines, 18 methods (split by responsibility)
+WARN SRP: possible god file (python) — app/domain/ports.py: 113 lines, 18 methods (split by responsibility)
+PASS SOLID-OCP (python): no large type-dispatch chains
+WARN LSP: 10 isinstance checks in one file (python) — app/services/booking_tools.py (suggests broken substitutability or type dispatch)
+WARN LSP: 3 isinstance checks in one file (python) — app/services/booking_service.py (suggests broken substitutability or type dispatch)
+WARN LSP: 7 isinstance checks in one file (python) — app/adapters/voice/selfhosted/processors.py (suggests broken substitutability or type dispatch)
+WARN LSP: 4 isinstance checks in one file (python) — app/adapters/calendar/calendly_event_types.py (suggests broken substitutability or type dispatch)
+WARN LSP: 4 isinstance checks in one file (python) — app/adapters/calendar/staff_calendar.py (suggests broken substitutability or type dispatch)
+WARN LSP: 3 isinstance checks in one file (python) — app/adapters/calendar/http_client.py (suggests broken substitutability or type dispatch)
+WARN LSP: 6 isinstance checks in one file (python) — app/adapters/calendar/calendly.py (suggests broken substitutability or type dispatch)
+PASS SOLID-ISP (python): no fat interfaces
+PASS SOLID-DIP (java): no domain→infrastructure imports
+PASS SOLID-DIP (go): no domain→infrastructure imports
+PASS SOLID-DIP (node): no domain→infrastructure imports
+PASS SOLID-DIP (python): no domain→infrastructure imports
+PASS SOLID-DIP (rust): no domain→infrastructure imports
+
+--- Component-per-file ---
+
+--- Property tests ---
+Property tests: skipped (project tier is mvp — production+ required)
+
+--- Comments ---
+PASS Comments gate: no violations found
+
+--- Naming ---
+WARN Naming: more than three parameters (_send) (app/adapters/calendar/calcom.py:46)
+WARN Naming: more than three parameters (request) (app/adapters/calendar/calendly_event_types.py:40)
+WARN Naming: more than three parameters (_attempt) (app/adapters/calendar/http_client.py:83)
+WARN Naming: more than three parameters (__init__) (app/adapters/calendar/staff_calendar.py:52)
+WARN Naming: more than three parameters (_fetch_slots) (app/adapters/calendar/staff_calendar.py:70)
+WARN Naming: more than three parameters (request) (app/adapters/calendar/staff_calendar.py:118)
+WARN Naming: more than three parameters (request) (app/adapters/calendar/staff_calendar.py:151)
+WARN Naming: more than three parameters (send_buttons) (app/adapters/messaging/in_memory.py:41)
+WARN Naming: more than three parameters (send_list) (app/adapters/messaging/in_memory.py:46)
+WARN Naming: more than three parameters (send_buttons) (app/adapters/messaging/meta_cloud.py:68)
+WARN Naming: more than three parameters (send_list) (app/adapters/messaging/meta_cloud.py:75)
+WARN Naming: more than three parameters (_post) (app/adapters/messaging/meta_cloud.py:108)
+WARN Naming: more than three parameters (__init__) (app/adapters/voice/selfhosted/llm.py:28)
+WARN Naming: more than three parameters () (app/adapters/voice/selfhosted/llm.py:68)
+WARN Naming: more than three parameters (CallSession) (app/adapters/voice/selfhosted/media_pipeline.py:96)
+WARN Naming: noise word in type name (CallProcessor) (app/adapters/voice/selfhosted/processors.py:52)
+WARN Naming: more than three parameters (_speak) (app/adapters/voice/selfhosted/processors.py:204)
+WARN Naming: noise word in type name (VadProcessor) (app/adapters/voice/selfhosted/vad_processor.py:19)
+WARN Naming: more than three parameters (_ignore) (app/adapters/voice/selfhosted/vad_processor.py:50)
+WARN Naming: more than three parameters (__init__) (app/api/errors.py:12)
+WARN Naming: more than three parameters (_forms) (app/api/inbox_pages.py:72)
+WARN Naming: more than three parameters () (app/api/routers/admin/preview.py:24)
+WARN Naming: more than three parameters (datetime) (app/api/routers/admin/preview.py:46)
+WARN Naming: more than three parameters (render_settings) (app/api/routers/admin/settings_routes.py:62)
+WARN Naming: more than three parameters (UserPageView) (app/api/routers/admin/user_page_routes.py:68)
+WARN Naming: more than three parameters (_open) (app/api/routers/admin/user_page_routes.py:90)
+WARN Naming: more than three parameters (_open) (app/api/routers/admin/user_page_routes.py:106)
+WARN Naming: more than three parameters (_guard_post) (app/api/routers/admin/user_page_routes.py:108)
+WARN Naming: more than three parameters (_view) (app/api/routers/admin/user_page_routes.py:117)
+WARN Naming: more than three parameters (_open) (app/api/routers/admin/user_page_routes.py:133)
+WARN Naming: more than three parameters (_guard_post) (app/api/routers/admin/user_page_routes.py:134)
+WARN Naming: more than three parameters (_view) (app/api/routers/admin/user_page_routes.py:136)
+WARN Naming: more than three parameters (_open) (app/api/routers/admin/user_page_routes.py:153)
+WARN Naming: more than three parameters (_guard_post) (app/api/routers/admin/user_page_routes.py:155)
+WARN Naming: more than three parameters (_view) (app/api/routers/admin/user_page_routes.py:157)
+WARN Naming: more than three parameters (update_calendly) (app/api/routers/admin/user_page_routes.py:163)
+WARN Naming: more than three parameters (_view) (app/api/routers/admin/user_page_routes.py:164)
+WARN Naming: more than three parameters (users_html) (app/api/routers/admin/users_routes.py:48)
+WARN Naming: more than three parameters (_conversation_page) (app/api/routers/inbox.py:132)
+WARN Naming: more than three parameters (_check_signature) (app/api/routers/twilio_webhooks.py:59)
+WARN Naming: more than three parameters (_check_signature) (app/api/routers/twilio_webhooks.py:105)
+WARN Naming: more than three parameters (_serve) (app/api/routers/voice_media.py:124)
+WARN Naming: more than three parameters (CallEnd) (app/api/routers/voice_media.py:150)
+WARN Naming: more than three parameters (run_media_call) (app/api/routers/voice_media.py:151)
+WARN Naming: single-character identifier (s) (app/api/routers/voice_media.py:158)
+WARN Naming: more than three parameters (_choose_form) (app/api/user_pages.py:114)
+WARN Naming: more than three parameters (Factories) (app/core/tenant_factories.py:136)
+WARN Naming: more than three parameters () (app/core/tenant_loader.py:19)
+WARN Naming: more than three parameters (send_buttons) (app/domain/ports.py:65)
+WARN Naming: more than three parameters (send_list) (app/domain/ports.py:67)
+WARN Naming: more than three parameters (record_call) (app/domain/ports.py:105)
+WARN Naming: more than three parameters (record_activity) (app/repositories/conversation_store.py:63)
+WARN Naming: more than three parameters (LoggedMessage) (app/repositories/conversation_store.py:113)
+WARN Naming: more than three parameters (record_onboarding) (app/repositories/conversation_store.py:126)
+WARN Naming: more than three parameters (update_menu) (app/repositories/tenant_users.py:82)
+WARN Naming: more than three parameters (update_calendly) (app/repositories/tenant_users.py:89)
+WARN Naming: more than three parameters (record_call) (app/repositories/voice_usage.py:18)
+WARN Naming: more than three parameters (_add_seconds) (app/repositories/voice_usage.py:36)
+WARN Naming: more than three parameters (record_followup) (app/repositories/whatsapp_store.py:38)
+WARN Naming: more than three parameters (create_token) (app/repositories/whatsapp_store.py:71)
+WARN Naming: more than three parameters (get_choice) (app/repositories/whatsapp_store.py:84)
+WARN Naming: more than three parameters (_set_booked) (app/repositories/whatsapp_store.py:98)
+WARN Naming: more than three parameters () (app/services/admin_auth.py:68)
+WARN Naming: more than three parameters (_book) (app/services/booking_tools.py:210)
+WARN Naming: more than three parameters (__init__) (app/services/end_of_call.py:29)
+WARN Naming: more than three parameters (record_first_response) (app/services/first_response.py:43)
+WARN Naming: more than three parameters (report_first_response) (app/services/first_response.py:49)
+WARN Naming: more than three parameters (_quota_exhausted) (app/services/followup.py:63)
+WARN Naming: more than three parameters (notify_owner_text) (app/services/followup.py:70)
+WARN Naming: more than three parameters (send_template) (app/services/followup.py:81)
+WARN Naming: more than three parameters (record_followup) (app/services/followup.py:83)
+WARN Naming: more than three parameters (reply) (app/services/inbox.py:62)
+WARN Naming: more than three parameters (_payload) (app/services/media_call.py:79)
+WARN Naming: more than three parameters (notify_owner_text) (app/services/outbound.py:23)
+WARN Naming: more than three parameters (should_connect) (app/services/selfhosted_inbound.py:27)
+WARN Naming: more than three parameters (handle) (app/services/selfhosted_inbound.py:31)
+WARN Naming: more than three parameters (_row) (app/services/slot_offer.py:65)
+WARN Naming: more than three parameters (create_token) (app/services/slot_offer.py:67)
+WARN Naming: more than three parameters (open_page) (app/services/tenant_users.py:57)
+WARN Naming: more than three parameters (save_menu) (app/services/tenant_users.py:66)
+WARN Naming: more than three parameters (select) (app/services/whatsapp_booking.py:79)
+WARN Naming: more than three parameters (decline) (app/services/whatsapp_booking.py:90)
+WARN Naming: more than three parameters (notify_owner_text) (app/services/whatsapp_booking.py:122)
+WARN Naming: more than three parameters (_route) (app/services/whatsapp_conversation.py:115)
+WARN Naming: more than three parameters (notify_owner_text) (app/services/whatsapp_conversation.py:145)
+
+--- Null discipline ---
+
+---------------------------------------------
+✔ Design-principles check: 0 FAIL(s), 112 WARN(s).
+  WARNs are review hints — verify each before merging.
+
+command: .standards/scripts/check-code-principles.sh tests
+exit: 0
+at: 2026-12-10T14:28:03Z
+
+Checking design principles in: tests (tier: mvp)
+
+WARN Method body >20 lines (python): tests/e2e/harness.py:174:204:base_tenant:KISS_LINES=28 [approximate heuristic — comprehension/decorator forms can inflate the count; ADR 0006 warn phase]
+WARN Method body >20 lines (python): tests/e2e/harness.py:242:269:calcom_access_probe:KISS_LINES=25 [approximate heuristic — comprehension/decorator forms can inflate the count; ADR 0006 warn phase]
+WARN Method body >20 lines (python): tests/e2e/support.py:157:184:ws_call:KISS_LINES=25 [approximate heuristic — comprehension/decorator forms can inflate the count; ADR 0006 warn phase]
+WARN Method body >20 lines (python): tests/support/selfhosted.py:71:99:sh_data:KISS_LINES=26 [approximate heuristic — comprehension/decorator forms can inflate the count; ADR 0006 warn phase]
+WARN Method body >20 lines (python): tests/support/builders.py:81:111:make_tenant_data:KISS_LINES=28 [approximate heuristic — comprehension/decorator forms can inflate the count; ADR 0006 warn phase]
+WARN Method body >20 lines (python): tests/support/whatsapp.py:51:84:wa_data:KISS_LINES=31 [approximate heuristic — comprehension/decorator forms can inflate the count; ADR 0006 warn phase]
+
+--- DRY ---
+WARN Possible duplication (3x identical 4-line block, first at tests/support/rig.py:19): from app.core.config import Settings /from app.core.container import build_container /from app.core.tenant_config import TenantConfig /from app.adapters.sms.in_memory import InMemorySmsGateway
+WARN Possible duplication (3x identical 4-line block, first at tests/e2e/harness.py:188): "max_options": 3, /"slot_length_minutes": 60, /"booking_horizon_days": 7, /"slots": {
+WARN Possible duplication (2x identical 4-line block, first at tests/support/rig.py:13): from typing import Any /from zoneinfo import ZoneInfo /from fastapi.testclient import TestClient /from pathlib import Path
+WARN Possible duplication (2x identical 4-line block, first at tests/support/selfhosted.py:17): from sqlmodel import Session /from app.adapters.messaging.in_memory import InMemoryMessagingGateway /from app.adapters.sms.in_memory import InMemorySmsGateway /from fastapi.testclient import TestClient
+WARN Possible duplication (2x identical 4-line block, first at tests/support/rig.py:11): from pathlib import Path /from typing import Any /from zoneinfo import ZoneInfo /from datetime import UTC, datetime, timedelta
+WARN Possible duplication (2x identical 4-line block, first at tests/support/selfhosted.py:16): from fastapi.testclient import TestClient /from sqlmodel import Session /from app.adapters.messaging.in_memory import InMemoryMessagingGateway /from zoneinfo import ZoneInfo
+WARN Possible duplication (2x identical 4-line block, first at tests/support/admin.py:9): from datetime import UTC, datetime, timedelta /from pathlib import Path /from typing import Any /from dataclasses import dataclass, replace
+WARN Possible duplication (2x identical 4-line block, first at tests/support/selfhosted.py:10): from datetime import UTC, datetime, timedelta /from pathlib import Path /from typing import Any /from dataclasses import dataclass, field, replace
+WARN Possible duplication (2x identical 4-line block, first at tests/support/admin.py:8): from dataclasses import dataclass, replace /from datetime import UTC, datetime, timedelta /from pathlib import Path /from contextlib import contextmanager
+WARN Possible duplication (2x identical 4-line block, first at tests/support/selfhosted.py:9): from dataclasses import dataclass, field, replace /from datetime import UTC, datetime, timedelta /from pathlib import Path /from contextlib import contextmanager
+
+--- YAGNI ---
+PASS YAGNI (python): no premature abstractions detected
+
+--- SOLID ---
+WARN SRP: possible god file (python) — tests/support/media.py: 334 lines, 32 methods (split by responsibility)
+WARN SRP: possible god file (python) — tests/support/selfhosted.py: 248 lines, 18 methods (split by responsibility)
+WARN SRP: possible god file (python) — tests/support/whatsapp.py: 372 lines, 29 methods (split by responsibility)
+PASS SOLID-OCP (python): no large type-dispatch chains
+WARN LSP: 6 isinstance checks in one file (python) — tests/support/media.py (suggests broken substitutability or type dispatch)
+PASS SOLID-ISP (python): no fat interfaces
+PASS SOLID-DIP (java): no domain→infrastructure imports
+PASS SOLID-DIP (go): no domain→infrastructure imports
+PASS SOLID-DIP (node): no domain→infrastructure imports
+PASS SOLID-DIP (python): no domain→infrastructure imports
+PASS SOLID-DIP (rust): no domain→infrastructure imports
+
+--- Component-per-file ---
+
+--- Property tests ---
+Property tests: skipped (project tier is mvp — production+ required)
+
+--- Comments ---
+PASS Comments gate: no violations found
+
+--- Naming ---
+WARN Naming: more than three parameters () (tests/e2e/flow.py:67)
+WARN Naming: more than three parameters (reply_message) (tests/e2e/flow.py:90)
+WARN Naming: more than three parameters (dial_status) (tests/e2e/flow.py:115)
+WARN Naming: more than three parameters (meta) (tests/e2e/flow.py:125)
+WARN Naming: more than three parameters (reply_message) (tests/e2e/flow.py:139)
+WARN Naming: more than three parameters (Flow) (tests/e2e/flow.py:182)
+WARN Naming: more than three parameters (sign_twilio) (tests/e2e/harness.py:163)
+WARN Naming: single-character identifier (s) (tests/e2e/support.py:60)
+WARN Naming: more than three parameters (datetime) (tests/support/admin.py:27)
+WARN Naming: more than three parameters (AdminRig) (tests/support/admin.py:150)
+WARN Naming: more than three parameters (datetime) (tests/support/builders.py:28)
+WARN Naming: more than three parameters (datetime) (tests/support/builders.py:36)
+WARN Naming: more than three parameters (say) (tests/support/media.py:107)
+WARN Naming: more than three parameters (MediaRig) (tests/support/media.py:270)
+WARN Naming: more than three parameters (post_signed) (tests/support/rig.py:51)
+WARN Naming: more than three parameters (datetime) (tests/support/selfhosted.py:140)
+WARN Naming: more than three parameters (TenantContainer) (tests/support/selfhosted.py:183)
+WARN Naming: more than three parameters (replace) (tests/support/selfhosted.py:189)
+WARN Naming: more than three parameters (ShRig) (tests/support/selfhosted.py:191)
+WARN Naming: more than three parameters (create) (tests/support/tenant_users.py:51)
+WARN Naming: more than three parameters (datetime) (tests/support/whatsapp.py:39)
+WARN Naming: more than three parameters (datetime) (tests/support/whatsapp.py:85)
+WARN Naming: more than three parameters (hand_off) (tests/support/whatsapp.py:362)
+
+--- Null discipline ---
+
+---------------------------------------------
+✔ Design-principles check: 0 FAIL(s), 43 WARN(s).
+  WARNs are review hints — verify each before merging.
+
+WARN flag: 0 FAIL; 112 WARN (app) + 43 WARN (tests) recorded verbatim above for the Architect.
+
+## Evidence: scenario-to-behavior spot check
+
+command: read 20-acceptance/AC-004-admin-create-users.md (AC-018-20, AC-018-24) against tests/acceptance/test_s018_ac_004_admin_users.py
+exit: 0
+at: 2026-12-10T14:29:00Z
+
+- AC-018-20 → test_ac_018_20_create_user_sends_default_menu_to_phone: asserts 1 user created, exactly one ("buttons", PHONE) message, default body "How can we help you?", option ids [MENU_CITA, MENU_RESERVA, MENU_OTRO]. Matches Given/When/Then.
+- AC-018-24 → test_ac_018_24_name_is_html_escaped: seeds "<script>x</script>", GET admin page, asserts "&lt;script&gt;" present and raw tag absent. Matches.
+- AC-018-22 (behavior) → param case "22_foreign_origin" of test_ac_018_21_22_forged_create_rejected asserts 403, 0 users, 0 messages — behavior matches, but the test name does not carry the ID AC-018-22, hence the traceability finding.
+
+## Evidence: no unaccounted behavior
+
+Finding lines (not a runnable command):
+- app/ changes (deps, admin routers, meta_webhooks, container, db, admin_catalog, ports.EventTypeSource, whatsapp_conversation) + new modules trace to Tasks 1–7.
+- Flag: test-only edits beyond the 5 approved baseline tests: tests/acceptance/test_s004_ac_003/006/007, test_s010_ac_005/009, test_s015_ac_006, tests/unit/selfhosted/test_s010_booking_tools_unit.py, test_s015_turn_lifecycle.py, tests/support/calendar_stubs.py, selfhosted.py, new tests/support/dates.py — replace hard-coded 2026-12 dates with future_date(). Test-data only, no assertion semantics changed in the sampled diff (s004_ac_007), but outside the human-approved list; justify or get approval.
+
+## Failing gates
+
+- traceability: exit 1 — AC-018-09, AC-018-10, AC-018-11, AC-018-12, AC-018-13 (covered by range-named test_ac_018_08_to_13_invalid_menus_rejected) and AC-018-22 (covered by test_ac_018_21_22_forged_create_rejected) have no test referencing their ID. Route: Coder (name tests/params after each ID).
+
+## Raw log: full test suite
+
+command: uv run pytest
+exit: 0
+at: 2026-12-10T14:19:55Z
+
+........................................................................ [  5%]
+........................................................................ [ 11%]
+........................................................................ [ 17%]
+........................................................................ [ 22%]
+........................................................................ [ 28%]
+........................................................................ [ 34%]
+........................................................................ [ 39%]
+........................................................................ [ 45%]
+........................................................................ [ 51%]
+........................................................................ [ 56%]
+........................................................................ [ 62%]
+........................................................................ [ 68%]
+........................................................................ [ 73%]
+........................................................................ [ 79%]
+........................................................................ [ 85%]
+........................................................................ [ 90%]
+........................................................................ [ 96%]
+.............................................                            [100%]
+1269 passed, 32 deselected in 466.26s (0:07:46)
+
+## Re-verification: traceability (attempt 2)
+
+Attempt 2, phase 1 — scoped re-verification of the failing gate `traceability` only; all other gates' attempt-1 results stand.
+
+command: .standards/scripts/check-scenario-traceability.sh --spec 018-admin-created-users --checks 1 --json
+exit: 0
+at: 2026-12-10T14:30:05Z
+
+{
+  "checks": [1],
+  "passes": ["AC-018-01 — traced to a test", "AC-018-02 — traced to a test", "AC-018-03 — traced to a test", "AC-018-04 — traced to a test", "AC-018-05 — traced to a test", "AC-018-06 — traced to a test", "AC-018-07 — traced to a test", "AC-018-08 — traced to a test", "AC-018-09 — traced to a test", "AC-018-10 — traced to a test", "AC-018-11 — traced to a test", "AC-018-12 — traced to a test", "AC-018-13 — traced to a test", "AC-018-14 — traced to a test", "AC-018-15 — traced to a test", "AC-018-16 — traced to a test", "AC-018-17 — traced to a test", "AC-018-18 — traced to a test", "AC-018-19 — traced to a test", "AC-018-20 — traced to a test", "AC-018-21 — traced to a test", "AC-018-22 — traced to a test", "AC-018-23 — traced to a test", "AC-018-24 — traced to a test", "AC-018-25 — traced to a test", "AC-018-26 — traced to a test", "AC-018-27 — traced to a test", "AC-018-28 — traced to a test", "AC-018-29 — traced to a test", "AC-018-30 — traced to a test", "AC-018-31 — traced to a test", "AC-018-32 — traced to a test", "AC-018-33 — traced to a test", "AC-018-34 — traced to a test", "AC-018-35 — traced to a test", "AC-018-36 — traced to a test", "AC-018-37 — traced to a test", "AC-018-38 — traced to a test", "AC-018-39 — traced to a test", "AC-018-40 — traced to a test", "AC-018-41 — traced to a test"],
+  "fails": []
+}
+
+command: .standards/scripts/check-scenario-traceability.sh --spec 018-admin-created-users --checks 2 --json
+exit: 0
+at: 2026-12-10T14:30:06Z
+
+{
+  "checks": [2],
+  "passes": [],
+  "fails": []
+}
+
+command: uv run pytest -q tests/acceptance/test_s018_ac_002_menu.py tests/acceptance/test_s018_ac_004_admin_users.py
+exit: 0
+at: 2026-12-10T14:30:07Z
+
+...............                                                          [100%]
+15 passed (per -rA: test_ac_018_07..14 and test_ac_018_19..25, incl. new per-ID test_ac_018_09/10/11/12/13 and test_ac_018_21/22)
+
+Delta since attempt 1 (files newer than the attempt-1 report): tests/acceptance/test_s018_ac_002_menu.py, tests/acceptance/test_s018_ac_004_admin_users.py, runs.jsonl (attempt-1 telemetry append only). No app/ change.
+
+**Verdict (attempt 2, phase 1): PASS** — traceability exit 0 (checks 1 and 2, 0 fails); supersedes the attempt-1 FAIL. Design-principles WARNs and the unaccounted-test-date-edit finding from attempt 1 remain flagged for the Architect.
