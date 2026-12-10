@@ -47,3 +47,6 @@ SUMMARY: mode=run exit=0 signal=0 log_lines=19 log=/tmp/pipeline/018-mutation-su
 
 - BLOCK 1: Verifier gate `traceability` (phase 1), attempt 1 → resolved at phase 1, attempt 2 (scoped re-verification, PASS).
 - No phase 2 / phase 3 BLOCKs recorded.
+
+PR: https://github.com/RexiAI/recepcionista-ai/pull/35
+Commits: 11 (10 before this record commit, plus this one)
