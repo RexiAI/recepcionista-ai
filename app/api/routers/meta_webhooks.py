@@ -11,7 +11,13 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import PlainTextResponse, Response
 
 from app.adapters.messaging.meta_inbound import inbound_events, phone_number_ids
-from app.api.deps import ContainerDep, ConversationStoreDep, SettingsDep, WhatsappStoreDep
+from app.api.deps import (
+    ContainerDep,
+    ConversationStoreDep,
+    SettingsDep,
+    TenantUserStoreDep,
+    WhatsappStoreDep,
+)
 from app.api.errors import ApiError
 from app.core.config import Settings
 from app.core.logging import safe_log_value
@@ -66,13 +72,16 @@ async def receive(
     container: ContainerDep,
     store: WhatsappStoreDep,
     conversations: ConversationStoreDep,
+    users: TenantUserStoreDep,
 ) -> Response:
     """Verify the signature over the raw body, then dispatch each message to its tenant."""
     raw = await request.body()
     _require_signature(raw, request, settings)
     payload = _payload(raw)
     flow = InboundReplyRouter(store, container.clock)
-    service = InboundConversationService(store, conversations, container.clock, flow)
+    service = InboundConversationService(
+        store, conversations, container.clock, flow, users, container.user_calendars
+    )
     for ident in phone_number_ids(payload):
         tenant = container.tenants.by_whatsapp_phone_number_id(ident)
         if tenant is None:
