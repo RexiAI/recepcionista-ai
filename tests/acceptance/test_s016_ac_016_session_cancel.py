@@ -7,7 +7,8 @@ import json
 import threading
 import time
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from datetime import time as clock_time
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -19,6 +20,7 @@ from app.domain.llm import LlmReply, ToolCall
 from app.domain.result import Ok
 from app.repositories.call_sessions import InMemoryCallSessionStore
 from app.services.voice_session import CallSession
+from tests.support.dates import future_day, future_slot
 from tests.support.media import (
     WAIT_SECONDS,
     FakeStt,
@@ -31,9 +33,9 @@ from tests.support.selfhosted import FakeClock, ScriptedLlm, sh_config
 from tests.support.whatsapp import FakeCalendar
 
 MADRID = ZoneInfo("Europe/Madrid")
-NOW = datetime(2026, 11, 30, 9, 0, tzinfo=UTC)
+NOW = datetime.combine(date.today(), clock_time(9, 0), tzinfo=UTC)
 GATE_TIMEOUT = 10.0
-FIND_SLOTS_ARGS = '{"date_from": "2026-12-01", "date_to": "2026-12-02"}'
+FIND_SLOTS_ARGS = f'{{"date_from": "{future_day(1)}", "date_to": "{future_day(2)}"}}'
 BOOKING_ARGS = '{"slot_id": "s1", "caller_name": "Ana", "caller_phone": "+34600000000"}'
 
 
@@ -48,7 +50,7 @@ def after_rounds(limit: int) -> Callable[[], bool]:
 
 
 def slot_at(hour: int = 9) -> Slot:
-    start = datetime(2026, 12, 1, hour, 0, tzinfo=MADRID)
+    start = future_slot(hour, MADRID, 1)
     return Slot(start=start, end=start + timedelta(hours=1))
 
 

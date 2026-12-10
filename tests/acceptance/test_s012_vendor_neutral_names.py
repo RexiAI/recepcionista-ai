@@ -129,9 +129,17 @@ def test_s012_ac_012_10_provider_identifiers_kept() -> None:
     TenantConfig.model_validate(yaml.safe_load(text))
 
 
+def _tracked_config_files() -> list[Path]:
+    """Only git-tracked files: gitignored local secrets (model.local.env) are not repo content."""
+    listed = subprocess.run(
+        ["git", "ls-files", "-z", "config"], cwd=ROOT, capture_output=True, check=True
+    ).stdout.decode()
+    return [ROOT / name for name in listed.split("\0") if name and (ROOT / name).is_file()]
+
+
 def _scan_targets() -> list[Path]:
     files = [ROOT / "app/core/config.py", ROOT / ".env.example", ROOT / ".kamal/secrets"]
-    files += [p for p in (ROOT / "config").rglob("*") if p.is_file()]
+    files += _tracked_config_files()
     files += sorted(OPS.glob("*.md"))
     return files
 

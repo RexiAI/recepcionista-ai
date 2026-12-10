@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 
 import httpx
 import pytest
@@ -23,11 +23,12 @@ from tests.support.calendar_stubs import (
     make_http,
     provider_tenant,
 )
+from tests.support.dates import future_date
 
-DAY = datetime(2026, 12, 1, tzinfo=UTC)
+DAY = datetime.combine(future_date(), time(0, 0), tzinfo=UTC)
 SLOT = Slot(
-    datetime(2026, 12, 1, 9, 0, tzinfo=UTC),
-    datetime(2026, 12, 1, 9, 30, tzinfo=UTC),
+    DAY.replace(hour=9),
+    DAY.replace(hour=9, minute=30),
     staff_id="ana",
 )
 DETAILS = make_details(name="Marta", callback_phone="+34600111222")
@@ -49,8 +50,8 @@ def test_ac_006_01_list_slots() -> None:
     assert request.headers["Authorization"] == f"Bearer {API_KEY}"
     assert isinstance(actual, Ok)
     assert [(s.start.isoformat(), s.staff_id) for s in actual.value] == [
-        ("2026-12-01T09:00:00+00:00", "ana"),
-        ("2026-12-01T09:30:00+00:00", "ana"),
+        (f"{DAY.date()}T09:00:00+00:00", "ana"),
+        (f"{DAY.date()}T09:30:00+00:00", "ana"),
     ]
     assert all(s.end - s.start == timedelta(minutes=30) for s in actual.value)
     assert all(s.start.utcoffset() == timedelta(0) for s in actual.value)
@@ -66,7 +67,7 @@ def test_ac_006_02_create_booking() -> None:
     assert request.method == "POST"
     assert request.url.path == "/v2/bookings"
     assert body["eventTypeId"] == 12345
-    assert body["start"] == "2026-12-01T09:00:00Z"
+    assert body["start"] == f"{DAY.date()}T09:00:00Z"
     assert body["attendee"]["name"] == "Marta"
     assert body["attendee"]["email"] == "34600111222@book.example.com"
     assert body["attendee"]["timeZone"] == "Europe/Madrid"

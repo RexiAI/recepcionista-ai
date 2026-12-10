@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 
 from app.adapters.calendar.calendly import CalendlyCalendarGateway
 from app.core.tenant_config import TenantConfig
@@ -23,11 +23,12 @@ from tests.support.calendar_stubs import (
     make_http,
     provider_tenant,
 )
+from tests.support.dates import future_date
 
-DAY = datetime(2026, 12, 1, tzinfo=UTC)
+DAY = datetime.combine(future_date(), time(0, 0), tzinfo=UTC)
 SLOT = Slot(
-    datetime(2026, 12, 1, 9, 0, tzinfo=UTC),
-    datetime(2026, 12, 1, 9, 30, tzinfo=UTC),
+    DAY.replace(hour=9),
+    DAY.replace(hour=9, minute=30),
     staff_id="ana",
 )
 DETAILS = make_details(name="Marta", callback_phone="+34600111222")
@@ -60,9 +61,11 @@ def test_ac_007_02_range_over_seven_days_split() -> None:
 
     assert len(recorder.requests) == 2
     first, second = (r.url.params for r in recorder.requests)
-    assert first["start_time"] == "2026-12-01T00:00:00Z"
-    assert first["end_time"] == second["start_time"] == "2026-12-08T00:00:00Z"
-    assert second["end_time"] == "2026-12-11T00:00:00Z"
+    assert first["start_time"] == f"{DAY.date()}T00:00:00Z"
+    assert (
+        first["end_time"] == second["start_time"] == f"{(DAY + timedelta(days=7)).date()}T00:00:00Z"
+    )
+    assert second["end_time"] == f"{(DAY + timedelta(days=10)).date()}T00:00:00Z"
     assert isinstance(actual, Ok)
     assert actual.value == [SLOT]
 
@@ -77,7 +80,7 @@ def test_ac_007_03_create_booking() -> None:
     assert request.method == "POST"
     assert request.url.path == "/invitees"
     assert body["event_type"] == CALENDLY_EVENT_TYPE
-    assert body["start_time"] == "2026-12-01T09:00:00Z"
+    assert body["start_time"] == f"{DAY.date()}T09:00:00Z"
     assert body["invitee"]["name"] == "Marta"
     assert body["invitee"]["email"] == "34600111222@book.example.com"
     assert body["invitee"]["timezone"] == "Europe/Madrid"
