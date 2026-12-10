@@ -8,7 +8,7 @@ in the ``TenantRegistry``; only what is shared by every tenant lives here.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from app.adapters.voice.in_memory import InMemoryVoicePlatform
@@ -18,6 +18,7 @@ from app.core.tenant_config import TenantConfig
 from app.core.tenant_factories import default_factories
 from app.core.tenant_loader import load_tenants
 from app.core.tenants import TenantRegistry
+from app.core.user_calendars import UserCalendars
 from app.domain.ports import CallSessionStore, VoicePlatform
 from app.repositories.call_sessions import InMemoryCallSessionStore
 
@@ -30,6 +31,7 @@ class Container:
     tenants: TenantRegistry
     sessions: CallSessionStore
     clock: Callable[[], datetime]
+    user_calendars: UserCalendars = field(default_factory=UserCalendars)
 
 
 def build_container(
