@@ -363,3 +363,46 @@ at: 2026-12-10T14:30:07Z
 Delta since attempt 1 (files newer than the attempt-1 report): tests/acceptance/test_s018_ac_002_menu.py, tests/acceptance/test_s018_ac_004_admin_users.py, runs.jsonl (attempt-1 telemetry append only). No app/ change.
 
 **Verdict (attempt 2, phase 1): PASS** — traceability exit 0 (checks 1 and 2, 0 fails); supersedes the attempt-1 FAIL. Design-principles WARNs and the unaccounted-test-date-edit finding from attempt 1 remain flagged for the Architect.
+
+## Phase 2: CI (round 1)
+
+PR #35, branch spec/018-admin-created-users, head db2499cb7e4a984e79a6bedd49fa7525bd9c139b. Phase 2, round 1 (counter independent of phase 1).
+
+command: timeout 1500 gh pr checks 35 --watch --interval 30; gh pr checks 35 --json name,state,bucket,workflow,link
+exit: 0
+at: 2026-12-10T14:49:53Z
+
+| name | workflow | bucket | link |
+|---|---|---|---|
+| Typecheck | CI | **fail** | https://github.com/RexiAI/recepcionista-ai/actions/runs/48570867153/job/149238256359 |
+| Unit Tests | CI | pass | https://github.com/RexiAI/recepcionista-ai/actions/runs/48570867153/job/149238256413 |
+| Integration Tests | CI | pass | https://github.com/RexiAI/recepcionista-ai/actions/runs/48570867153/job/149243831244 |
+| Contract Tests | CI | pass | https://github.com/RexiAI/recepcionista-ai/actions/runs/48570867153/job/149243528992 |
+| Lint & Format | CI | pass | https://github.com/RexiAI/recepcionista-ai/actions/runs/48570867153/job/149238255873 |
+| Security Scan | CI | pass | https://github.com/RexiAI/recepcionista-ai/actions/runs/48570867153/job/149238256407 |
+| Build & Release | CI | skipping (job skipped by its workflow condition — not run on PR) | https://github.com/RexiAI/recepcionista-ai/actions/runs/48570867153/job/149244276871 |
+| Docker Build & Push | CI | skipping (job skipped by its workflow condition — not run on PR) | https://github.com/RexiAI/recepcionista-ai/actions/runs/48570867153/job/149244277223 |
+| Build image | Deploy | pass | https://github.com/RexiAI/recepcionista-ai/actions/runs/48570867131/job/149238823556 |
+| Deploy with Kamal | Deploy | skipping (job skipped by its workflow condition — not run on PR) | https://github.com/RexiAI/recepcionista-ai/actions/runs/48570867131/job/149239544027 |
+| security / Trivy Filesystem Scan | Security scans | pass | https://github.com/RexiAI/recepcionista-ai/actions/runs/48570867715/job/149238208404 |
+| security / CodeQL SAST | Security scans | pass | https://github.com/RexiAI/recepcionista-ai/actions/runs/48570867715/job/149238209175 |
+
+No neutral checks.
+
+command: gh api repos/RexiAI/recepcionista-ai/commits/db2499cb7e4a984e79a6bedd49fa7525bd9c139b/check-runs --jq '.check_runs[]|select(.conclusion=="failure")|"\(.name) \(.id)"'
+exit: 0
+at: 2026-12-10T14:50:17Z
+
+Typecheck 149238256359
+
+command: gh run view 48570867153 --log-failed
+exit: 0
+at: 2026-12-10T14:50:09Z
+
+Typecheck	Run uv run mypy --strict app tests	2026-12-10T14:42:06.6057494Z tests/unit/tenant_users/test_e2e_gate.py:25: error: Module "tests.e2e.test_s018_admin_users" does not explicitly export attribute "require_env"  [attr-defined]
+Typecheck	Run uv run mypy --strict app tests	2026-12-10T14:42:06.6243206Z Found 1 error in 1 file (checked 368 source files)
+Typecheck	Run uv run mypy --strict app tests	2026-12-10T14:42:06.6567073Z ##[error]Process completed with exit code 1.
+
+Reason: CI runs `mypy --strict app tests`; `tests/unit/tenant_users/test_e2e_gate.py:25` calls `e2e.require_env` via module `tests.e2e.test_s018_admin_users`, which only re-imports it (`from tests.e2e.support import require_env`, line 32) — implicit re-export is forbidden under --strict. Fix (test code only): import `require_env` from `tests.e2e.support` directly. Route: Coder (test code typing defect). Verifier gap noted: stage-4 complexity evidence ran `mypy --strict app` only, not `app tests` as CI does.
+
+**Phase 2 verdict (round 1): FAIL** — failing check: Typecheck (check-run 149238256359).
