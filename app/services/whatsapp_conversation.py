@@ -9,22 +9,23 @@ from datetime import datetime, timedelta
 from typing import Protocol
 
 from app.core.tenants import TenantContainer
+from app.core.user_calendars import UserCalendars
 from app.domain.conversation import (
-    MENU_CITA,
     MENU_IDS,
     MENU_OTRO,
-    MENU_RESERVA,
     Conversation,
     ConversationState,
     MessageDirection,
 )
 from app.domain.message_catalog import messages_for
-from app.domain.messaging import Button
+from app.domain.user_menu import Menu, default_menu
 from app.domain.whatsapp import FlowOutcome, InboundEcho, InboundEvent, InboundMessage, InboundReply
 from app.repositories.conversation_store import ConversationStore
+from app.repositories.tenant_users import SqliteTenantUserStore
 from app.repositories.whatsapp_store import WhatsappStore
 from app.services.handoff_transport import HandoffTransportService
 from app.services.outbound import log_failed_send, notify_owner_text
+from app.services.user_runtime import tenant_for_user
 
 log = logging.getLogger(__name__)
 
@@ -46,7 +47,11 @@ class InboundConversationService:
         conversations: ConversationStore,
         clock: Callable[[], datetime],
         flow: BookingFlow,
+        users: SqliteTenantUserStore | None = None,
+        calendars: UserCalendars | None = None,
     ) -> None:
+        self._users = users
+        self._calendars = calendars or UserCalendars()
         self._store = store
         self._conversations = conversations
         self._clock = clock
@@ -59,7 +64,16 @@ class InboundConversationService:
         elif isinstance(event, InboundEcho):
             self._echo(tenant, event)
         else:
-            self._customer(tenant, event)
+            self._customer(self._as_user(tenant, event.phone), event)
+
+    def _as_user(self, tenant: TenantContainer, phone: str) -> TenantContainer:
+        """The tenant as seen by a registered user's phone (own event type); else unchanged."""
+        user = self._users.get_by_phone(tenant.config.tenant_id, phone) if self._users else None
+        return tenant if user is None else tenant_for_user(tenant, user, self._calendars)
+
+    def _menu(self, tenant: TenantContainer, phone: str) -> Menu:
+        user = self._users.get_by_phone(tenant.config.tenant_id, phone) if self._users else None
+        return user.menu if user else default_menu(messages_for(tenant.config.locale))
 
     # --- owner echo ------------------------------------------------------------
 
@@ -118,13 +132,9 @@ class InboundConversationService:
         self._conversations.save(_after(conv, outcome))
 
     def _send_menu(self, tenant: TenantContainer, conv: Conversation) -> None:
-        texts = messages_for(tenant.config.locale)
-        buttons = [
-            Button(MENU_CITA, texts.menu_cita),
-            Button(MENU_RESERVA, texts.menu_reserva),
-            Button(MENU_OTRO, texts.menu_otro),
-        ]
-        log_failed_send(tenant.messaging.send_buttons(conv.phone, texts.menu_body, buttons), "menu")
+        menu = self._menu(tenant, conv.phone)
+        sent = tenant.messaging.send_buttons(conv.phone, menu.body, menu.buttons())
+        log_failed_send(sent, "menu")
         self._conversations.save(replace(conv, state=ConversationState.AWAITING_CHOICE))
 
     def _hand_off(self, tenant: TenantContainer, conv: Conversation) -> None:

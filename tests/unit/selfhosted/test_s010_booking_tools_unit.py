@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC
 
 import pytest
 
@@ -16,7 +16,8 @@ from tests.acceptance.test_s010_ac_005_booking_tools import (
     five_slots_calendar,
     make_tools,
 )
-from tests.support.selfhosted import sh_config
+from tests.support.dates import future_day, future_slot
+from tests.support.selfhosted import MADRID, sh_config
 from tests.support.whatsapp import FakeCalendar
 
 
@@ -28,7 +29,7 @@ def test_s010_tool_definitions_are_function_schemas() -> None:
 
 def test_s010_arguments_may_arrive_as_json_text() -> None:
     result = make_tools(five_slots_calendar()).execute(
-        "find_slots", '{"date_from": "2026-12-01", "date_to": "2026-12-02"}'
+        "find_slots", f'{{"date_from": "{future_day(1)}", "date_to": "{future_day(2)}"}}'
     )
 
     assert result.ok
@@ -82,4 +83,4 @@ def test_s010_booked_slot_is_exposed_for_the_call_result() -> None:
     assert tools.booking is not None
     assert tools.booking.event_id == "evt-1"
     assert tools.booking.details.name == "Ana"
-    assert tools.booking.slot.start.astimezone(UTC) == datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
+    assert tools.booking.slot.start.astimezone(UTC) == future_slot(10, MADRID, 1).astimezone(UTC)

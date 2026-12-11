@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -13,19 +13,20 @@ import pytest
 from app.domain.errors import CalendarError, CalendarErrorKind
 from app.domain.events import Slot
 from app.services.booking_tools import BookingTools
+from tests.support.dates import future_day, future_slot
 from tests.support.selfhosted import sh_config
 from tests.support.whatsapp import FakeCalendar
 
 MADRID = ZoneInfo("Europe/Madrid")
-NOW = datetime(2026, 11, 30, 9, 0, tzinfo=UTC)
+NOW = datetime.combine(date.today(), time(9, 0), tzinfo=UTC)
 CALLER = "+34600111222"
-FIND_ARGS: dict[str, str] = {"date_from": "2026-12-01", "date_to": "2026-12-01"}
+FIND_ARGS: dict[str, str] = {"date_from": future_day(1), "date_to": future_day(1)}
 BOOK_ARGS: dict[str, str] = {"slot_id": "s1", "caller_name": "Marta", "caller_phone": CALLER}
 TENANT = "sh"
 
 
 def slot_at(hour: int = 9) -> Slot:
-    start = datetime(2026, 12, 1, hour, 0, tzinfo=MADRID)
+    start = future_slot(hour, MADRID, 1)
     return Slot(start=start, end=start + timedelta(hours=1))
 
 

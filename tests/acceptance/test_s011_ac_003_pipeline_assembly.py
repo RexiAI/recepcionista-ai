@@ -29,6 +29,7 @@ from app.domain.errors import TenantConfigError
 from app.domain.events import Slot
 from app.domain.llm import LlmReply, ToolCall
 from app.domain.result import Ok
+from tests.support.dates import future_day
 from tests.support.media import FakeStt, FakeTts, NullVad, media_app, open_call
 from tests.support.selfhosted import (
     FakeClock,
@@ -121,7 +122,9 @@ def test_s011_ac_011_12_missing_secret_env_closes_the_call(
     assert not [s for s in secrets if s in text]
 
 
-FIND = ToolCall("t1", "find_slots", '{"date_from": "2026-12-01", "date_to": "2026-12-02"}')
+FIND = ToolCall(
+    "t1", "find_slots", f'{{"date_from": "{future_day(1)}", "date_to": "{future_day(2)}"}}'
+)
 
 
 def test_s011_ac_011_13_tools_are_the_spec_010_booking_tools(tmp_path: Path) -> None:
@@ -133,7 +136,7 @@ def test_s011_ac_011_13_tools_are_the_spec_010_booking_tools(tmp_path: Path) -> 
         rig.stt.say("quiero cita")
         assert wire.wait_for(lambda: len(rig.llm.seen) >= 2)
     tool_messages = [m for m in rig.llm.seen[1] if m["role"] == "tool"]
-    assert tool_messages and "2026-12-01" in tool_messages[0]["content"]
+    assert tool_messages and future_day(1) in tool_messages[0]["content"]
 
 
 def test_s011_ac_011_36_stt_and_tts_built_through_registries(tmp_path: Path) -> None:

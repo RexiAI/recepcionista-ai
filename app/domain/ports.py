@@ -19,6 +19,7 @@ from app.domain.llm import LlmError, LlmReply
 from app.domain.messaging import Button, ListRow, MessagingError
 from app.domain.outcomes import CallResult
 from app.domain.result import Err, Ok
+from app.domain.tenant_user import EventType
 
 CalendarSlotsResult = Ok[list[Slot]] | Err[CalendarError]
 CalendarBookResult = Ok[str] | Err[CalendarError]
@@ -104,3 +105,9 @@ class VoiceUsageStore(Protocol):
     def record_call(self, tenant_id: str, month: str, call_id: str, seconds: int) -> bool: ...
 
     def used_seconds(self, tenant_id: str, month: str) -> int: ...
+
+
+class EventTypeSource(Protocol):
+    """Read-only list of the bookable event types of a calendar account."""
+
+    def list_event_types(self) -> Ok[list[EventType]] | Err[CalendarError]: ...

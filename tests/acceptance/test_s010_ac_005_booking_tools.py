@@ -2,21 +2,22 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 from app.domain.errors import CalendarError, CalendarErrorKind
 from app.domain.events import Slot
 from app.services.booking_tools import BookingTools
+from tests.support.dates import future_day, future_slot
 from tests.support.selfhosted import MADRID, sh_config
 from tests.support.whatsapp import FakeCalendar
 
-NOW = datetime(2026, 11, 30, 9, 0, tzinfo=UTC)
+NOW = datetime.combine(date.today(), time(9, 0), tzinfo=UTC)
 CALLER = "+34600000000"
 
 
 def slot_at(day: int, hour: int) -> Slot:
-    start = datetime(2026, 12, day, hour, 0, tzinfo=MADRID)
+    start = future_slot(hour, MADRID, day)
     return Slot(start=start, end=start + timedelta(hours=1))
 
 
@@ -31,7 +32,7 @@ def five_slots_calendar() -> FakeCalendar:
 
 
 def find(tools: BookingTools) -> Any:
-    return tools.execute("find_slots", {"date_from": "2026-12-01", "date_to": "2026-12-02"})
+    return tools.execute("find_slots", {"date_from": future_day(1), "date_to": future_day(2)})
 
 
 def test_s010_ac_005_01_find_slots_returns_limited_free_slots() -> None:
@@ -50,7 +51,7 @@ def test_s010_ac_005_02_find_slots_clamps_to_booking_horizon() -> None:
             return super().list_free_slots(start, end, staff_id)
 
     tools = make_tools(Spy())
-    tools.execute("find_slots", {"date_from": "2026-11-30", "date_to": "2026-12-30"})
+    tools.execute("find_slots", {"date_from": future_day(0), "date_to": future_day(30)})
 
     assert seen[0][1] <= NOW + timedelta(days=7)
 

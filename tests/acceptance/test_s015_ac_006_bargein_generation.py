@@ -8,6 +8,7 @@ from pathlib import Path
 from app.domain.disclosure import DISCLOSURE_ES
 from app.domain.llm import LlmReply, ToolCall
 from app.domain.result import Ok
+from tests.support.dates import future_day
 from tests.support.media import (
     WAIT_SECONDS,
     FakeTts,
@@ -25,7 +26,7 @@ ES_VOICE = "es-ES-Neural2-A"
 QUESTION = "¿Qué día le viene bien?"
 ANSWER = "Perfecto."
 GENERATING = "Claro."
-FIND_SLOTS_ARGS = '{"date_from": "2026-12-01", "date_to": "2026-12-07"}'
+FIND_SLOTS_ARGS = f'{{"date_from": "{future_day(1)}", "date_to": "{future_day(7)}"}}'
 FINAL_REPLY = "Tengo el martes a las 10."
 
 

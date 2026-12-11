@@ -25,6 +25,7 @@ from app.core.tenants import TenantContainer, TenantRegistry
 from app.main import create_app
 from app.repositories.call_sessions import InMemoryCallSessionStore
 from tests.support.builders import make_tenant_data
+from tests.support.dates import future_slot
 from tests.support.db import make_engine
 from tests.support.rig import TEST_SECRET
 from tests.support.whatsapp import BASE_URL, TELEPHONY_TOKEN, FakeCalendar
@@ -243,5 +244,5 @@ class FakeClock:
 def slot_fixture(day: int, hour: int) -> Any:
     from app.domain.events import Slot
 
-    start = datetime(2026, 12, day, hour, 0, tzinfo=MADRID)
+    start = future_slot(hour, MADRID, day)
     return Slot(start=start, end=start + timedelta(hours=1))

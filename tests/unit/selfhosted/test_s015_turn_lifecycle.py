@@ -10,12 +10,13 @@ from app.domain.llm import LlmError, LlmErrorKind, LlmReply, ToolCall
 from app.domain.message_catalog import messages_for
 from app.domain.result import Err, Ok
 from app.services.voice_session import CallSession, TurnResult
+from tests.support.dates import future_day
 from tests.support.selfhosted import FakeClock, ScriptedLlm, sh_config
 from tests.support.whatsapp import FakeCalendar
 
 ES_VOICE = "es-ES-Neural2-A"
 EN_VOICE = "en-US-Neural2-C"
-FIND_SLOTS_ARGS = '{"date_from": "2026-12-01", "date_to": "2026-12-07"}'
+FIND_SLOTS_ARGS = f'{{"date_from": "{future_day(1)}", "date_to": "{future_day(7)}"}}'
 
 
 def session_with(llm: Any, **cfg: object) -> CallSession:

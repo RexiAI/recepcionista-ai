@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -21,8 +21,10 @@ from tests.support.calendar_stubs import (
     make_http,
     provider_tenant,
 )
+from tests.support.dates import future_date
 
-START = datetime(2026, 12, 1, tzinfo=UTC)
+START = datetime.combine(future_date(), time(0, 0), tzinfo=UTC)
+DAY = START.date().isoformat()
 STAFF = [
     {"name": "Ana", "provider_id": "ana", "event_type_id": "111"},
     {"name": "Luis", "provider_id": "luis", "event_type_id": "222"},
@@ -30,7 +32,7 @@ STAFF = [
 
 
 def slots_body(*starts: str) -> dict[str, object]:
-    return {"status": "success", "data": {"2026-12-01": [{"start": s} for s in starts]}}
+    return {"status": "success", "data": {DAY: [{"start": s} for s in starts]}}
 
 
 class ByEventType:
@@ -52,7 +54,7 @@ def calcom(router: object) -> CalcomCalendarGateway:
 
 def test_ac_003_01_filter_by_staff() -> None:
     router = ByEventType(
-        {"111": slots_body("2026-12-01T10:00:00Z"), "222": slots_body("2026-12-01T09:00:00Z")}
+        {"111": slots_body(f"{DAY}T10:00:00Z"), "222": slots_body(f"{DAY}T09:00:00Z")}
     )
 
     actual = calcom(router).list_free_slots(START, START + timedelta(days=1), staff_id="ana")
@@ -65,8 +67,8 @@ def test_ac_003_01_filter_by_staff() -> None:
 def test_ac_003_02_all_staff_merged_and_sorted() -> None:
     router = ByEventType(
         {
-            "111": slots_body("2026-12-01T10:00:00Z"),
-            "222": slots_body("2026-12-01T10:00:00Z", "2026-12-01T09:00:00Z"),
+            "111": slots_body(f"{DAY}T10:00:00Z"),
+            "222": slots_body(f"{DAY}T10:00:00Z", f"{DAY}T09:00:00Z"),
         }
     )
 

@@ -31,12 +31,55 @@ class AdminStrings:
     err_contact_mode: str
     err_generic: str
     err_save_failed: str
+    users_title: str
+    user_name: str
+    user_phone: str
+    add_user: str
+    no_users: str
+    user_link: str
+    err_empty_name: str
+    err_invalid_phone: str
+    err_duplicate_phone: str
+    user_page_title: str
+    menu_body_label: str
+    action_cita: str
+    action_reserva: str
+    action_otro: str
+    action_hint: str
+    save_menu: str
+    menu_saved: str
+    test_send: str
+    test_sent: str
+    test_not_sent: str
+    err_menu_body: str
+    err_menu_options: str
+    err_menu_label: str
+    calendly_title: str
+    calendly_not_connected: str
+    calendly_error: str
+    calendly_choose: str
+    calendly_selected: str
+    err_calendly_choice: str
 
     def contact_label(self, mode: str) -> str:
         return {
             "ai_voice": self.contact_ai_voice,
             "whatsapp_followup": self.contact_whatsapp_followup,
         }[mode]
+
+    def user_error(self, code: str) -> str:
+        return {
+            "empty_name": self.err_empty_name,
+            "invalid_phone": self.err_invalid_phone,
+            "duplicate_phone": self.err_duplicate_phone,
+        }.get(code, self.err_generic)
+
+    def menu_error(self, code: str) -> str:
+        if code in ("empty_body", "body_too_long"):
+            return self.err_menu_body
+        if code in ("empty_label", "label_too_long", "duplicate_label"):
+            return self.err_menu_label
+        return self.err_menu_options
 
 
 ES = AdminStrings(
@@ -64,6 +107,35 @@ ES = AdminStrings(
     err_contact_mode="Este modo de contacto no está disponible.",
     err_generic="Los ajustes no son válidos.",
     err_save_failed="No se pudieron guardar los ajustes. Inténtalo de nuevo.",
+    users_title="Usuarios",
+    user_name="Nombre",
+    user_phone="Teléfono (formato internacional)",
+    add_user="Crear usuario",
+    no_users="Todavía no hay usuarios.",
+    user_link="Enlace privado del usuario (se muestra una sola vez)",
+    err_empty_name="El nombre no puede estar vacío.",
+    err_invalid_phone="El teléfono no es válido: usa el formato internacional.",
+    err_duplicate_phone="Ya hay un usuario con ese teléfono.",
+    user_page_title="Menú del usuario",
+    menu_body_label="Mensaje del menú",
+    action_cita="Texto del botón de cita",
+    action_reserva="Texto del botón de reserva",
+    action_otro="Texto del botón de otro",
+    action_hint="Deja un botón vacío para no mostrarlo (máximo 3, 20 caracteres cada uno).",
+    save_menu="Guardar menú",
+    menu_saved="Menú guardado.",
+    test_send="Enviar prueba",
+    test_sent="Menú enviado.",
+    test_not_sent="No se pudo enviar el menú.",
+    err_menu_body="El mensaje no puede estar vacío ni superar 1024 caracteres.",
+    err_menu_options="Debe haber entre 1 y 3 botones distintos.",
+    err_menu_label="Cada botón necesita un texto único de hasta 20 caracteres.",
+    calendly_title="Calendario",
+    calendly_not_connected="Calendario no conectado.",
+    calendly_error="No se pudo consultar el calendario. Inténtalo de nuevo más tarde.",
+    calendly_choose="Usar este tipo de evento",
+    calendly_selected="Tipo de evento elegido.",
+    err_calendly_choice="Ese tipo de evento no está disponible.",
 )
 
 EN = AdminStrings(
@@ -91,6 +163,35 @@ EN = AdminStrings(
     err_contact_mode="This contact mode is not available.",
     err_generic="The settings are not valid.",
     err_save_failed="The settings could not be saved. Please try again.",
+    users_title="Users",
+    user_name="Name",
+    user_phone="Phone (international format)",
+    add_user="Create user",
+    no_users="No users yet.",
+    user_link="The user's private link (shown only once)",
+    err_empty_name="The name cannot be empty.",
+    err_invalid_phone="The phone is not valid: use the international format.",
+    err_duplicate_phone="A user with that phone already exists.",
+    user_page_title="User menu",
+    menu_body_label="Menu message",
+    action_cita="Appointment button text",
+    action_reserva="Booking button text",
+    action_otro="Other button text",
+    action_hint="Leave a button empty to hide it (at most 3, 20 characters each).",
+    save_menu="Save menu",
+    menu_saved="Menu saved.",
+    test_send="Send test",
+    test_sent="Menu sent.",
+    test_not_sent="The menu could not be sent.",
+    err_menu_body="The message cannot be empty or exceed 1024 characters.",
+    err_menu_options="There must be between 1 and 3 distinct buttons.",
+    err_menu_label="Each button needs a unique text of up to 20 characters.",
+    calendly_title="Calendar",
+    calendly_not_connected="Calendar not connected.",
+    calendly_error="The calendar could not be reached. Please try again later.",
+    calendly_choose="Use this event type",
+    calendly_selected="Event type chosen.",
+    err_calendly_choice="That event type is not available.",
 )
 
 SUPPORTED = {"es": ES, "en": EN}

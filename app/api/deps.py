@@ -17,10 +17,12 @@ from app.core.tenants import TenantContainer
 from app.domain.ports import CallLogStore
 from app.repositories.conversation_store import ConversationStore
 from app.repositories.sqlite_call_log import SqliteCallLogStore
+from app.repositories.tenant_users import SqliteTenantUserStore
 from app.repositories.voice_usage import SqliteVoiceUsageStore
 from app.repositories.whatsapp_store import WhatsappStore
 from app.services.booking_service import BookingService
 from app.services.orchestration import CallOrchestrator
+from app.services.tenant_users import TenantUserService
 from app.services.voice_usage import VoiceUsageService
 
 
@@ -72,6 +74,22 @@ def get_conversation_store(settings: SettingsDep) -> Iterator[ConversationStore]
 
 
 ConversationStoreDep = Annotated[ConversationStore, Depends(get_conversation_store)]
+
+
+def get_tenant_user_store(settings: SettingsDep) -> Iterator[SqliteTenantUserStore]:
+    """One database session per request for the admin-created users."""
+    with Session(engine_for(settings.database_url)) as session:
+        yield SqliteTenantUserStore(session)
+
+
+TenantUserStoreDep = Annotated[SqliteTenantUserStore, Depends(get_tenant_user_store)]
+
+
+def get_tenant_user_service(store: TenantUserStoreDep) -> TenantUserService:
+    return TenantUserService(store)
+
+
+TenantUserServiceDep = Annotated[TenantUserService, Depends(get_tenant_user_service)]
 
 
 DEFAULT_TENANT_ID = "default"

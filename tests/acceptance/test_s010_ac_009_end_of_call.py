@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,7 @@ import pytest
 from app.adapters.voice.selfhosted.llm import DeepSeekClient
 from app.core.tenants import TenantRegistry
 from app.domain.enums import CallOutcome
+from app.domain.events import Slot
 from app.domain.llm import LlmReply, ToolCall
 from app.domain.result import Ok
 from app.repositories.sqlite_call_log import SqliteCallLogStore
@@ -21,18 +23,25 @@ from app.services.voice_session import CallSession
 from tests.support.payloads import end_of_call
 from tests.support.rig import TEST_SECRET, post_signed
 from tests.support.selfhosted import (
+    MADRID,
     SECRET_ENV,
     VOICE_NUMBER,
     FakeClock,
+    NowBox,
     ScriptedLlm,
     ShRig,
     sh_app,
     sh_config,
-    slot_fixture,
 )
 
 EOC = "/v1/webhooks/voice/selfhosted/end-of-call"
-FIND = ToolCall("t1", "find_slots", '{"date_from": "2026-12-01", "date_to": "2026-12-02"}')
+# The rig's wall clock is fixed (NowBox), so the slot is dated relative to it, not to today.
+TOMORROW = NowBox().now + timedelta(days=1)
+FIND = ToolCall(
+    "t1",
+    "find_slots",
+    f'{{"date_from": "{TOMORROW.date()}", "date_to": "{(TOMORROW + timedelta(days=1)).date()}"}}',
+)
 BOOK = ToolCall(
     "t2", "book_slot", '{"slot_id": "s1", "caller_name": "Ana", "caller_phone": "+34600000000"}'
 )
@@ -45,7 +54,8 @@ def booking_llm() -> ScriptedLlm:
 
 
 def run_booked_call(rig: ShRig, llm: Any, clock: FakeClock | None = None) -> CallSession:
-    rig.calendar.slots = [slot_fixture(1, 9)]
+    start = TOMORROW.astimezone(MADRID).replace(hour=9, minute=0)
+    rig.calendar.slots = [Slot(start=start, end=start + timedelta(hours=1))]
     session = CallSession(
         "CA9",
         rig.tenant.config,

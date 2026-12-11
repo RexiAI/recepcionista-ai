@@ -16,7 +16,9 @@ import httpx
 from app.adapters.calendar.http_client import ResilientHttpClient
 from app.core.tenant_config import TenantConfig
 from tests.support.builders import make_tenant_data
+from tests.support.dates import future_day
 
+SLOT_DAY = future_day()
 EMAIL_DOMAIN = "book.example.com"
 CALENDAR_EVENT_TYPE = "12345"
 CALENDLY_EVENT_TYPE = "https://api.calendly.com/event_types/ABC"
@@ -25,9 +27,9 @@ API_KEY = "test-key-value"
 CALENDAR_SLOTS_OK = {
     "status": "success",
     "data": {
-        "2026-12-01": [
-            {"start": "2026-12-01T09:00:00.000Z"},
-            {"start": "2026-12-01T09:30:00.000Z"},
+        SLOT_DAY: [
+            {"start": f"{SLOT_DAY}T09:00:00.000Z"},
+            {"start": f"{SLOT_DAY}T09:30:00.000Z"},
         ]
     },
 }
@@ -41,8 +43,8 @@ CALENDLY_TIMES_OK = {
         {
             "status": "available",
             "invitees_remaining": 1,
-            "start_time": "2026-12-01T09:00:00.000000Z",
-            "scheduling_url": "https://calendly.com/example/30min/2026-12-01T09:00:00Z",
+            "start_time": f"{SLOT_DAY}T09:00:00.000000Z",
+            "scheduling_url": f"https://calendly.com/example/30min/{SLOT_DAY}T09:00:00Z",
         }
     ]
 }

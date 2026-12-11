@@ -20,7 +20,7 @@ STYLE = (
 BASE = "/v1/admin"
 
 
-def _page(strings: AdminStrings, title: str, body: str) -> str:
+def page(strings: AdminStrings, title: str, body: str) -> str:
     return (
         f'<!doctype html><html lang="{strings.lang}"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -38,7 +38,7 @@ def render_login(strings: AdminStrings, error: str | None = None) -> str:
         '<input type="password" id="password" name="password" autocomplete="current-password">'
         f'</div><button type="submit">{escape(strings.sign_in)}</button></form>'
     )
-    return _page(strings, strings.login_title, notice + form)
+    return page(strings, strings.login_title, notice + form)
 
 
 def _field(label: str, control_id: str, control: str) -> str:
@@ -89,6 +89,7 @@ def render_settings(
     *,
     restart: bool = False,
     error: tuple[str, str | None, str] | None = None,
+    extra: str = "",
 ) -> str:
     """``error`` is ``(field, code, message)``; ``restart`` shows the restart notice."""
     tenant = config.tenant_id
@@ -116,4 +117,4 @@ def render_settings(
         f'<form method="post" action="{BASE}/{escape(tenant)}/logout">'
         f'<button type="submit">{escape(strings.sign_out)}</button></form>'
     )
-    return _page(strings, strings.settings_title, banner + form + logout)
+    return page(strings, strings.settings_title, banner + form + extra + logout)

@@ -31,3 +31,6 @@ config/tenants/*.yml
 
 # E2E run artifacts (spec 008)
 reports/
+
+# Demo recordings (spec 018): MP4 per use case, never committed.
+demo/
