@@ -406,3 +406,47 @@ Typecheck	Run uv run mypy --strict app tests	2026-12-10T14:42:06.6567073Z ##[err
 Reason: CI runs `mypy --strict app tests`; `tests/unit/tenant_users/test_e2e_gate.py:25` calls `e2e.require_env` via module `tests.e2e.test_s018_admin_users`, which only re-imports it (`from tests.e2e.support import require_env`, line 32) — implicit re-export is forbidden under --strict. Fix (test code only): import `require_env` from `tests.e2e.support` directly. Route: Coder (test code typing defect). Verifier gap noted: stage-4 complexity evidence ran `mypy --strict app` only, not `app tests` as CI does.
 
 **Phase 2 verdict (round 1): FAIL** — failing check: Typecheck (check-run 149238256359).
+
+## Phase 2: CI (round 2)
+
+PR #35, branch spec/018-admin-created-users, head d08a211470e62ddf236ffae3eee6cea06bb31cc4 (round-1 fix c1c7711 + evidence commit). Phase 2, round 2 of 3.
+
+command: timeout 1500 gh pr checks 35 --watch --interval 30; gh pr checks 35 --json name,state,bucket,workflow,link
+exit: 0
+at: 2026-12-11T16:10:20Z
+
+| name | workflow | bucket | link |
+|---|---|---|---|
+| Typecheck | CI | pass | https://github.com/RexiAI/recepcionista-ai/actions/runs/48820221113/job/150106721147 |
+| Unit Tests | CI | pass | https://github.com/RexiAI/recepcionista-ai/actions/runs/48820221113/job/150106720801 |
+| Integration Tests | CI | pass | https://github.com/RexiAI/recepcionista-ai/actions/runs/48820221113/job/150112164434 |
+| Contract Tests | CI | pass | https://github.com/RexiAI/recepcionista-ai/actions/runs/48820221113/job/150111833853 |
+| Lint & Format | CI | pass | https://github.com/RexiAI/recepcionista-ai/actions/runs/48820221113/job/150106719517 |
+| Security Scan | CI | pass | https://github.com/RexiAI/recepcionista-ai/actions/runs/48820221113/job/150106720277 |
+| Build & Release | CI | skipping (skipped by workflow condition on PR) | https://github.com/RexiAI/recepcionista-ai/actions/runs/48820221113/job/150112630400 |
+| Docker Build & Push | CI | skipping (skipped by workflow condition on PR) | https://github.com/RexiAI/recepcionista-ai/actions/runs/48820221113/job/150112629781 |
+| Build image | Deploy | pass | https://github.com/RexiAI/recepcionista-ai/actions/runs/48820221171/job/150106719357 |
+| Deploy with Kamal | Deploy | skipping (skipped by workflow condition on PR) | https://github.com/RexiAI/recepcionista-ai/actions/runs/48820221171/job/150107327004 |
+| security / Trivy Filesystem Scan | Security scans | pass | https://github.com/RexiAI/recepcionista-ai/actions/runs/48820222066/job/150106722726 |
+| security / CodeQL SAST | Security scans | pass | https://github.com/RexiAI/recepcionista-ai/actions/runs/48820222066/job/150106723447 |
+
+command: gh api repos/RexiAI/recepcionista-ai/commits/d08a211470e62ddf236ffae3eee6cea06bb31cc4/check-runs --jq '.check_runs[]|"\(.name)|\(.conclusion)|\(.id)|\(.head_sha[0:7])"'
+exit: 0
+at: 2026-12-11T16:10:21Z
+
+Build & Release|skipped|150112630400|d08a211
+Docker Build & Push|skipped|150112629781|d08a211
+Integration Tests|success|150112164434|d08a211
+Contract Tests|success|150111833853|d08a211
+Deploy with Kamal|skipped|150107327004|d08a211
+security / CodeQL SAST|success|150106723447|d08a211
+security / Trivy Filesystem Scan|success|150106722726|d08a211
+Typecheck|success|150106721147|d08a211
+Unit Tests|success|150106720801|d08a211
+Security Scan|success|150106720277|d08a211
+Lint & Format|success|150106719517|d08a211
+Build image|success|150106719357|d08a211
+
+All 12 check-runs on head d08a211; 0 failure, 0 neutral. Round-1 failure (Typecheck 149238256359) resolved: Typecheck 150106721147 success.
+
+**Phase 2 verdict (round 2): PASS** — resolved at phase 2, round 2.
