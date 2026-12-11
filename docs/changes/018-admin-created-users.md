@@ -1,3 +1,256 @@
+# 018-admin-created-users
+
+> Spec pipeline archive. Original source: `specs/018-admin-created-users/` (deleted by this script).
+> Archived: 2026-12-11
+
+## Original ask
+
+# 018 — Admin-created users with a configurable WhatsApp menu
+
+## Why
+
+The tenant admin page (`/v1/admin/<tenant_id>`) can change a few settings but cannot
+create anyone. The business owner needs to create **users** (staff/owner records) from
+the admin page. A user adds their phone; the automated WhatsApp message with options
+must then work for that phone. The message body and its options must be configurable on
+that user's own web page. Calendly must be wired so the booking flow can be exercised
+end to end, and a recorded demo must show the whole thing working.
+
+## What (scope)
+
+- A `users` record per tenant: name, phone, message body, options, Calendly event type.
+- Admin page: list users and create one (name + phone).
+- User page: add/confirm the phone, edit the message body and its options, connect
+  Calendly, and trigger a test send.
+- Runtime: the automated WhatsApp message with options is built from the user's record,
+  not from the hardcoded `message_catalog`, for that user's phone.
+- Calendly: read-only sync of the user's event type + scheduling URL; booking continues
+  through the existing `CalendlyCalendarGateway`.
+- E2E test (pytest `e2e` marker, skipped without credentials) covering create user →
+  message with options → option chosen → booking lands in Calendly.
+- A recorded demo (Playwright WebM) showing the flow working.
+
+## Decisions
+
+- **D1 (human, 2026-12-10)** — A "user" is a staff/owner record **inside one tenant**,
+  not a separate tenant. It extends the existing `staff[]` concept; it does not create a
+  second top-level business.
+- **D2 (human, 2026-12-10)** — The demo and CI channel is the **in-memory messaging
+  adapter** plus Playwright for the video. The `meta_cloud` adapter stays unchanged and
+  is not required to demo the flow.
+- **D3 (proposed)** — Storage is a SQLModel table, not tenant YAML. The YAML is loaded
+  once at startup and `save_settings` re-validates the whole file
+  (`app/core/tenant_loader.py`, `app/services/admin_settings.py`); users must be
+  createable at runtime without a restart.
+- **D4 (proposed)** — The user page is reached by an opaque token whose SHA-256 is
+  stored, following `handoff.inbox_token_sha256` and `app/api/inbox_pages.py`. No second
+  password store is introduced.
+- **D5 (proposed)** — Options are 1–3 reply buttons (WhatsApp interactive reply-button
+  limit is 3), each carrying a stable id that maps to an existing action. List mode
+  stays out of scope.
+- **D6 (proposed)** — Calendly "sync" is read-only: `GET /users/me` and
+  `GET /event_types`, storing the chosen event-type URI and its scheduling URL. The API
+  has no event-type creation endpoint; nothing is created in Calendly.
+
+## Primary flow (the reading this spec builds)
+
+1. Admin opens the tenant admin page and creates a user: name + phone.
+2. The phone receives the automated WhatsApp message with the configured options
+   (in-memory adapter in the demo).
+3. The user opens their tokenized page, edits the message body and the option labels,
+   connects a Calendly event type, and saves.
+4. A test send shows the new message and options.
+5. Choosing an option walks the existing booking path and the booking is visible in
+   Calendly (sandbox in the e2e test).
+
+**Open for the human gate:** whether the configurable menu is the one sent **to the
+user's own phone** (this reading — a per-user notification/confirmation menu) or the
+customer-facing menu sent to **customers of that user's number** (which would make the
+config per-user but the recipient a customer). This reading is chosen because multiple
+users inside one tenant cannot each own the tenant's customer menu.
+
+## Constraints (facts, with sources)
+
+- A business-initiated WhatsApp message — the menu fired right after a phone is added —
+  must be a Meta-approved **template**. Free-form text and interactive buttons only work
+  inside the 24-hour customer-service window the customer opens. Source:
+  `docs/research/whatsapp-coexistence.md` §6 (l. 316-322) and §8-C (l. 449-451).
+  The demo uses the in-memory adapter (D2), so the template gate does not block it.
+- Interactive reply buttons: maximum 3. List rows: maximum 10 (`MAX_LIST_OPTIONS = 10`,
+  `app/core/tenant_config.py`).
+- A WhatsApp Business number cannot be onboarded from a web form (WABA, Embedded
+  Signup, `phone_number_id`); adding a phone here is a notification/demo number, not a
+  new Meta line. Source: `docs/research/whatsapp-coexistence.md` §7.
+- Calendly Free allows one event type, so multi-user tenants need a paid plan. Source:
+  `docs/research/calendar-provider-access.md`.
+
+## Out of scope
+
+- Provisioning a Meta WhatsApp Business account or Embedded Signup.
+- Real template creation/approval in the Meta console.
+- Changing the tenant YAML schema or the startup-only load model.
+- Sending to real customers in the demo.
+
+## Demo deliverable
+
+**MP4** recordings of every use case in this spec, saved in `demo/` at the repo root.
+
+- `demo/` is **gitignored** — nothing is committed, and the PR carries no binary.
+- One MP4 per use case, named `<spec>-<flow>.mp4` (e.g.
+  `demo/018-admin-created-users.mp4`), so later specs add files beside it and never
+  overwrite one.
+- Playwright records the flow; the result is converted to MP4 with `ffmpeg`.
+- Recorded after the implementation is green. The folder and the list of files are
+  reported in the PR body; the recording itself never enters the repository.
+
+## Tasks
+
+# 018 — Admin-created users with a configurable WhatsApp menu — Tasks
+
+Tier: `mvp`. Stack: Python 3.11, FastAPI, pydantic v2, SQLModel, pytest.
+Reading adopted (informal spec §Primary flow): the configurable menu is sent **to the
+user's own phone**. Decisions D1–D6 from `00-informal.md` are taken as given.
+
+## Task 1 — `TenantUser` record and store
+- New SQLModel table in `app/models/` with fields: `id`, `tenant_id`, `name`, `phone`,
+  `menu_body`, `menu_options` (serialized), `calendly_event_type_uri` (nullable),
+  `calendly_scheduling_url` (nullable), `page_token_sha256`.
+- New sqlite store in `app/repositories/` following the existing store pattern; methods to
+  create, list by tenant, get by id, get by (tenant, phone), update menu, update Calendly.
+- `create` validates: `name` non-empty after trimming; `phone` valid E.164 via
+  `app/domain/e164.py`; returns a typed error (not an exception) for each failure.
+- `create` rejects a phone already used by another user in the same tenant
+  (`duplicate_phone`); the same phone in a different tenant is accepted.
+- `list` returns only users of the requested tenant.
+- Created users survive store re-instantiation against the same db (no restart / YAML write;
+  tenant YAML files are not modified).
+
+## Task 2 — Menu value object
+- Domain type (in `app/domain/`) holding `body` and 1–3 options; each option = `(id, label)`.
+- `body` non-empty after trimming, else error `empty_body`.
+- Option count 0 → `no_options`; count > 3 → `too_many_options` (D5).
+- Option `id` must be one of `menu:cita`, `menu:reserva`, `menu:otro`
+  (`app/domain/conversation.py`), else `unknown_action`; duplicate ids → `duplicate_action`.
+- Option `label` non-empty after trimming, else `empty_label`.
+- A default menu factory returns the current catalog body and options from
+  `app/domain/message_catalog.py`; new users are created with this default.
+
+## Task 3 — User page token
+- Creating a user generates an opaque random token; only its SHA-256 hex is persisted
+  (`page_token_sha256`), mirroring `handoff.inbox_token_sha256`.
+- The raw token is returned exactly once (creation response / admin page) and never stored.
+- Resolving `/v1/admin/<tenant_id>/users/<user_id>?token=...` (or equivalent path) with a
+  token whose hash matches returns 200; a missing or non-matching token returns 404; a
+  matching token for another tenant's user returns 404.
+- Comparison of hashes uses constant-time compare (`hmac.compare_digest`).
+
+## Task 4 — Admin page: list and create users
+- Admin page (`app/api/admin_pages.py` + admin router) renders a users section listing every
+  user of the tenant (name and phone).
+- A POST create form takes `name` + `phone`; it is protected by the existing CSRF token and
+  exact-origin checks — missing/bad CSRF or foreign Origin → 403 and no user created.
+- Validation errors from Task 1 re-render the page with a 4xx status and no user created.
+- On success the user is created with the default menu (Task 2) and the menu is sent to the
+  user's phone through the messaging gateway as reply buttons (`send_buttons`), with the
+  menu body and option ids/labels.
+- User-supplied name/phone are HTML-escaped wherever rendered.
+- Requires the existing admin authentication; unauthenticated request → same rejection as
+  existing admin routes.
+
+## Task 5 — User page: edit menu and test send
+- GET user page (Task 3 token) renders a form with the current `menu_body` and option labels.
+- POST save validates via Task 2; on success persists; on error returns 4xx, re-renders, and
+  leaves the stored menu unchanged.
+- POST test-send sends the stored menu to the user's phone via `send_buttons`.
+- Save and test-send POSTs enforce CSRF + exact-origin (403 otherwise).
+- Body and labels are HTML-escaped when rendered.
+
+## Task 6 — Calendly read-only sync
+- A Calendly client call `GET /users/me` then `GET /event_types?user=<uri>` lists event types
+  (name, URI, scheduling URL) on the user page.
+- Choosing one stores `calendly_event_type_uri` and `calendly_scheduling_url` on the user.
+- Only GET requests are issued to Calendly; no create/update endpoint is called (D6).
+- A choice of a URI not in the fetched list is rejected (4xx, nothing stored).
+- Calendly HTTP failure renders a generic error message; the upstream error body is not
+  shown to the client.
+- Unconfigured Calendly credential → page shows "not connected", no request is made.
+
+## Task 7 — Runtime: menu built from the user record
+- When a menu is sent to, or an inbound message arrives from, a phone that matches a
+  `TenantUser` of the tenant routed by `phone_number_id` (`meta_webhooks.py`), the menu body
+  and options come from that user's record, not from `message_catalog`.
+- A phone that matches no user keeps the existing catalog menu unchanged (regression).
+- An inbound reply with option id `menu:cita` from a user's phone enters the existing booking
+  path; when the user has a `calendly_event_type_uri`, booking goes through
+  `CalendlyCalendarGateway` with that event type.
+
+## Task 8 — E2E test
+- A pytest test marked `e2e` (excluded by default) covers: create user via admin page →
+  in-memory adapter records buttons sent to the phone → inbound `menu:cita` reply →
+  booking created in Calendly sandbox.
+- Skips with an explicit reason when Calendly sandbox credentials are absent.
+- Cleans up the created Calendly booking (cancel) in teardown.
+
+## Deliverable outside task checks
+- Demo recordings: MP4, one per use case, written to `demo/` at the repo root, which is
+  gitignored. Nothing is committed; the PR body lists the files only. Not a
+  code-checkable criterion; no scenario file.
+
+## Open questions (for the human gate)
+1. Recipient reading: this spec builds "menu sent to the user's own phone" as the informal
+   spec chose. Confirm, or the runtime task (7) changes recipient semantics.
+2. Real (non in-memory) send right after phone creation needs an approved Meta template;
+   this spec sends interactive buttons only (D2). Confirm template path stays out of scope.
+3. Label length cap: WhatsApp reply-button titles have a provider length limit not cited in
+   the informal spec; no cap is enforced here. Add one?
+4. D3–D6 are marked "proposed" in the informal spec; this spec treats them as accepted.
+
+## Acceptance scenarios
+
+## AC-018-01 — Create a valid user
+## AC-018-02 — Blank name rejected
+## AC-018-03 — Invalid phone rejected
+## AC-018-04 — Duplicate phone in same tenant rejected
+## AC-018-05 — Same phone allowed in another tenant
+## AC-018-06 — Users persist without restart or YAML change
+## AC-018-07 — Valid menu with three options
+## AC-018-08 — Empty body rejected
+## AC-018-09 — Zero options rejected
+## AC-018-10 — Four options rejected
+## AC-018-11 — Unknown action id rejected
+## AC-018-12 — Duplicate action id rejected
+## AC-018-13 — Empty label rejected
+## AC-018-14 — New user gets catalog default menu
+## AC-018-15 — Only the hash is stored
+## AC-018-16 — Valid token opens the page
+## AC-018-17 — Wrong or missing token is 404
+## AC-018-18 — Token cannot cross tenants
+## AC-018-19 — Admin page lists tenant users
+## AC-018-20 — Create user sends default menu to phone
+## AC-018-21 — Missing CSRF rejected
+## AC-018-22 — Foreign Origin rejected
+## AC-018-23 — Invalid input re-renders without creating
+## AC-018-24 — Name is HTML-escaped
+## AC-018-25 — Unauthenticated create rejected
+## AC-018-26 — Page shows current menu
+## AC-018-27 — Save valid menu persists
+## AC-018-28 — Invalid save leaves menu unchanged
+## AC-018-29 — Test send uses stored menu
+## AC-018-30 — Save/test-send without CSRF rejected
+## AC-018-31 — Menu text is HTML-escaped
+## AC-018-32 — Event types listed
+## AC-018-33 — Choosing an event type stores it
+## AC-018-34 — URI not in list rejected
+## AC-018-35 — Upstream error not leaked
+## AC-018-36 — Unconfigured credential
+## AC-018-37 — User phone gets user menu
+## AC-018-38 — Non-user phone keeps catalog menu
+## AC-018-39 — Option menu:cita enters booking with user's event type
+## AC-018-40 — End to end with Calendly sandbox
+## AC-018-41 — Skips without credentials
+
+## Verification
+
 # 018-admin-created-users — Verification (stage 4)
 
 Attempt 1, phase 1 (first full run).
@@ -450,3 +703,99 @@ Build image|success|150106719357|d08a211
 All 12 check-runs on head d08a211; 0 failure, 0 neutral. Round-1 failure (Typecheck 149238256359) resolved: Typecheck 150106721147 success.
 
 **Phase 2 verdict (round 2): PASS** — resolved at phase 2, round 2.
+
+## Quality gates
+
+# 018-admin-created-users — Report (stage 5a)
+
+Autopilot: false
+Autopilot decisions: 0
+
+## Verifier verdict (carried forward)
+
+PASS — `25-verification.md`, attempt 2, phase 1 (attempt 1 FAIL on traceability; scoped re-verification passed).
+
+## Mutation
+
+Mutation: skipped (mvp tier) — mutation testing is a `production`-tier gate; Stryker not run. No score exists; none is claimed.
+
+Equivalent mutants: none (no mutation run).
+
+## Complexity summary (carried from 25-verification.md)
+
+- ruff check (incl. C901 ≤6): exit 0, "All checks passed!"
+- ruff format --check: exit 0, 423 files already formatted
+- mypy --strict app: exit 0, no issues in 140 source files
+- Design-principles gate: `app` 0 FAIL / 112 WARN; `tests` 0 FAIL / 43 WARN. WARNs are review hints, not stops; **flagged to the Architect** (full verbatim list in `25-verification.md` §Evidence: design-principles gate).
+- Verifier flag carried forward: test-only date edits (hard-coded 2026-12 → `future_date()`) in tests beyond the 5 human-approved baseline tests; test-data only, no `app/` change; needs justification/approval.
+
+## Evidence: mutation score
+
+command: (none — skipped, mvp tier)
+exit: 0
+at: 2026-12-10T14:40:00Z
+
+Mutation: skipped (mvp tier)
+
+## Evidence: final test status
+
+command: uv run pytest
+exit: 0
+at: 2026-12-10T14:39:55Z
+Test-run hash: 555671d2d45cd162364a6c027fa57e9e12cb723a289a3b6e2d92f6bbea6a42ff
+
+`test-run-reuse.sh --check` returned `RERUN hash-mismatch` (tree changed after the Verifier's attempt-1 run: attempt-2 test edits), so the suite was re-run via
+`.standards/scripts/agent-test-summary.sh --run /tmp/pipeline/018-mutation-suite.log -- uv run pytest`.
+
+SUMMARY: mode=run exit=0 signal=0 log_lines=19 log=/tmp/pipeline/018-mutation-suite.log
+1269 passed, 32 deselected in 539.86s (0:08:59)
+(pre-run hash identical to post-run hash 555671d2…a42ff — tree unchanged during run; started 2026-12-10T14:30:52Z)
+
+## Remediation record
+
+- BLOCK 1: Verifier gate `traceability` (phase 1), attempt 1 → resolved at phase 1, attempt 2 (scoped re-verification, PASS).
+- No phase 2 / phase 3 BLOCKs recorded.
+
+PR: https://github.com/RexiAI/recepcionista-ai/pull/35
+Commits: 11 (10 before this record commit, plus this one)
+
+## 40-deploy.md
+
+# Deploy verification — 018-admin-created-users
+
+Stage 5c (Deploy Verifier). PR #35, head `d08a211`. Phase 2 (post-PR CI) green.
+
+## Classification
+
+Repo type: non-frontend (Python/FastAPI backend, Docker + Kamal lane).
+No `vercel.json`, no frontend framework dependency, no `.vercel` project link, no Vercel Git integration.
+
+## Evidence
+
+### Applicability check
+command: n/a (recorded skip; no `vercel` command run, `e2e-runner` not invoked)
+exit: n/a
+at: 2026-12-11T00:00:00Z
+
+Skip reason: non-frontend repo: no Vercel-linked preview deployment to verify
+
+## Summary
+
+- Deploy URL: n/a
+- Build status: skip
+- Health check: skip
+- E2E verdict: skip
+- Timestamp: 2026-12-11T00:00:00Z
+- Phase-3 attempt count: 0
+
+Verdict: SKIPPED — non-frontend repo: no Vercel-linked preview deployment to verify
+
+## 45-decisions.md
+
+Condition: Pipeline mode for /home/dbueno/projects/recepcionista-ai/specs/018-admin-created-users
+Options: lite, full
+Chosen: full
+Why: classifier: 9 named path(s) include 'app/api/admin_pages.py', outside docs/, specs/, *.md and scripts/
+Reversibility: append a new entry with an explicit lite or full token
+At: 2026-12-10T12:48:03Z
+
